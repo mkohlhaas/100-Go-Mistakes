@@ -1,6 +1,9 @@
 package main
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // join1 demonstrates the "arrow anti-pattern" (also called arrow code).
 // Every validity check is wrapped inside an `else` block, so the successful
@@ -55,8 +58,44 @@ func join2(s1, s2 string, max int) (string, error) {
 	return concat, nil
 }
 
-// concatenate is a stub used by both join functions.
-// In real code it would combine s1 and s2 and return an error on failure.
-func concatenate(_, _ string) (string, error) {
-	return "", nil
+// concatenate combines s1 and s2 with a single space separator.
+// It returns an error if either input is empty, since there is nothing
+// meaningful to join.
+func concatenate(s1, s2 string) (string, error) {
+	if s1 == "" || s2 == "" {
+		return "", errors.New("concatenate: both inputs must be non-empty")
+	}
+	return s1 + " " + s2, nil
+}
+
+func main() {
+	// join1 (arrow anti-pattern) and join2 (guard clauses) behave identically;
+	// only the shape of the code differs. Exercise both.
+
+	// Happy path: both inputs are non-empty.
+	result, err := join1("hello", "world", 10)
+	if err != nil {
+		fmt.Println("join1 error:", err)
+	} else {
+		fmt.Printf("join1(%q, %q, %d) = %q\n", "hello", "world", 10, result) // join1("hello", "world", 10) = "hello worl"
+	}
+
+	result, err = join2("hello", "world", 10)
+	if err != nil {
+		fmt.Println("join2 error:", err)
+	} else {
+		fmt.Printf("join2(%q, %q, %d) = %q\n", "hello", "world", 10, result) // join2("hello", "world", 10) = "hello worl"
+	}
+
+	// Guard clause: s1 is empty, so both return immediately.
+	// We only care about the error here, so discard the string result.
+	_, err = join1("", "world", 10)
+	if err != nil {
+		fmt.Println("join1 error:", err) // join1 error: s1 is empty
+	}
+
+	_, err = join2("", "world", 10)
+	if err != nil {
+		fmt.Println("join2 error:", err) // join2 error: s1 is empty
+	}
 }

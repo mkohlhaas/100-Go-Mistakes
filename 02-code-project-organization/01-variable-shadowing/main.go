@@ -52,7 +52,6 @@ func listing1() error {
 		}
 		_ = client
 	}
-
 	_ = client // outer client is still nil!
 	return nil
 }
@@ -78,7 +77,6 @@ func listing2() error {
 		}
 		client = c // assign to OUTER client
 	}
-
 	_ = client
 	return nil
 }

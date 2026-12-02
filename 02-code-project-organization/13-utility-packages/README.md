@@ -1,40 +1,76 @@
-# Utility Packages
+# Utility Packages — Mistake #13
 
-This directory contains examples from **Mistake #13** of *100 Go Mistakes*: **utility packages** — catch-all packages that aggregate loosely-related helpers under vague names like `utils`, `helpers`, `common`, `util`, or `misc`.
+This directory demonstrates **Mistake #13** from *100 Go Mistakes*: creating shared
+packages with meaningless names like `utils`, `common`, `helpers`, `util`, or `base`.
 
-The core idea is simple: **organize Go packages around domain responsibility, not around technical categories.** A package named after its job ("utility") rather than its purpose tells callers nothing about *what* the code does or *which feature* it serves.
+## The problem
 
----
+Packages named after *technical categories* ("utility") rather than *domain purpose*
+tell callers nothing about what the code does or which feature it serves. They become
+dumping grounds for loosely-related helpers, erode cohesion, and produce uninformative
+imports.
 
 ## The example
+
+This directory contains a single package, `stringset`, which implements a string set
+as `map[string]struct{}`:
 
 **`stringset.go`**
 
 ```go
-// Package stringset
 package stringset
 
 type Set map[string]struct{}
 
-func New(...string) Set { return nil }
+func New(...string) Set { /* ... */ }
 
-func (s Set) Sort() []string { return nil }
+func (s Set) Sort() []string { /* ... */ }
 ```
 
-This is a stub of a string-set "utility" package. The method bodies return `nil`, so this is purely illustrating package **structure and naming**, not a working data structure.
+The method bodies are stubs (they return zero values) — this file illustrates **package
+structure and naming**, not a working data structure.
 
-### What's wrong here
+### Before vs. after
 
-- **No clear domain responsibility.** `stringset` doesn't belong to any business concept; it's just a grab-bag type (`Set`) plus generic operations (`New`, `Sort`) that could apply anywhere.
-- **A dumping ground.** This is exactly how `utils`/`common` packages grow: anything that "doesn't have a better home" gets tossed in, so cohesion erodes and the package becomes hard to reason about.
-- **Uninformative imports.** When you `import "utility-packages/stringset"`, the import path tells you nothing about the feature the code serves — only that it's a generic utility.
-- **Poor package organization.** Go packages should be organized around domain concepts or features, not around technical categories like "string utilities."
+**Bad** — a meaningless `util` package:
 
-### Better alternatives
+```go
+set := util.NewStringSet("c", "a", "b")
+fmt.Println(util.SortStringSet(set))
+```
 
-Instead of a standalone utility package:
+**Better** — an expressive `stringset` package, with functions:
 
-- Put a string set in the package/domain that actually uses it.
-- If several features share the string set, give it a well-scoped, purposeful package name that reflects that shared domain, not its technical category.
+```go
+set := stringset.New("c", "a", "b")
+fmt.Println(stringset.Sort(set))
+```
 
-**Rule of Thumb:** avoid package names like `util`, `utils`, `helpers`, `common`, or `misc`. Name packages after what they do for the business, not after the fact that you couldn't think of a better home for the code.
+**Best** — `stringset` exposes a dedicated type with methods, so the client only
+references the package once:
+
+```go
+set := stringset.New("c", "a", "b")
+fmt.Println(set.Sort())
+```
+
+## Rule of thumb
+
+Name packages after **what they do for the business/domain**, not after the fact that
+you couldn't think of a better home for the code. Avoid names like `util`, `utils`,
+`helpers`, `common`, or `misc`.
+
+If several features share a piece of code, give it a well-scoped, purposeful package
+name that reflects that shared domain — or consider putting the related code in the
+package/domain that actually uses it.
+
+## Building
+
+This is a Go module. From this directory:
+
+```bash
+go build ./...
+go vet ./...
+```
+
+There are no tests in this example; the code is intentionally a structural stub.

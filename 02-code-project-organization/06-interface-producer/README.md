@@ -61,6 +61,32 @@ go vet ./...
 go run .      # demonstrates NewClient wiring Store into Client
 ```
 
+## Using an Interface as a Type in Go
+
+An interface is a first-class type in Go and can be used anywhere a type is expected: as a variable type, function parameter or result, struct field, or slice/map/channel element type:
+
+```go
+type Reader interface {
+    Read([]byte) (int, error)
+}
+
+var r Reader              // zero value is nil
+func Process(r Reader)    {}
+type Box struct { R Reader }
+var m map[string]Reader
+var ch chan Reader
+```
+
+Caveats:
+
+- **No composite literal.** `Reader{}` is invalid. You get an interface value by assigning a concrete type that implements it: `var r Reader = os.Stdin`.
+- **Nil by default.** An unassigned interface value is `nil`; calling a method on it panics.
+- **No constants.** Constants cannot be of interface type.
+- **Unexported methods restrict implementers.** If an interface has an unexported method, only types in the same package can implement it.
+- **Use a type assertion or type switch** to recover the underlying concrete value.
+
+This is exactly what the `correct/` example does: the consumer defines its own small `customersGetter` interface and uses it as the field type in `Client`.
+
 ## Takeaway
 
 Don't define big interfaces in a package and expect other packages to implement or depend on them. Let each consumer define the minimal interface it requires, and have producers export concrete types rather than imposing a single fat interface on everyone.
