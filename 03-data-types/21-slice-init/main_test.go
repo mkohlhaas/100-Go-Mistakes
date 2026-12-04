@@ -4,11 +4,11 @@ import "testing"
 
 const n = 1_000_000
 
-var global []Bar
+var global []int
 
 func BenchmarkConvert_EmptySlice(b *testing.B) {
-	var local []Bar
-	foos := make([]Foo, n)
+	var local []int
+	foos := make([]int, n)
 
 	for b.Loop() {
 		local = convertEmptySlice(foos)
@@ -17,8 +17,8 @@ func BenchmarkConvert_EmptySlice(b *testing.B) {
 }
 
 func BenchmarkConvert_GivenCapacity(b *testing.B) {
-	var local []Bar
-	foos := make([]Foo, n)
+	var local []int
+	foos := make([]int, n)
 
 	for b.Loop() {
 		local = convertGivenCapacity(foos)
@@ -27,8 +27,8 @@ func BenchmarkConvert_GivenCapacity(b *testing.B) {
 }
 
 func BenchmarkConvert_GivenLength(b *testing.B) {
-	var local []Bar
-	foos := make([]Foo, n)
+	var local []int
+	foos := make([]int, n)
 
 	for b.Loop() {
 		local = convertGivenLength(foos)

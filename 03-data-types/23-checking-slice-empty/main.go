@@ -4,17 +4,17 @@ import "fmt"
 
 func main() {
 	fmt.Println("=== handleOperations1 (mistake: nil check) ===")
-	handleOperations1("")   // id empty → getOperations returns empty non-nil slice
+	handleOperations1("")    // id empty → getOperations returns empty non-nil slice
 	handleOperations1("abc") // id non-empty → getOperations returns populated slice
 
 	fmt.Println("\n=== handleOperations2 (correct: len check) ===")
-	handleOperations2("")   // id empty → getOperations returns empty non-nil slice
+	handleOperations2("")    // id empty → getOperations returns empty non-nil slice
 	handleOperations2("abc") // id non-empty → getOperations returns populated slice
 }
 
 func handleOperations1(id string) {
 	operations := getOperations(id)
-	if operations != nil {
+	if operations != nil { // ⚠️ nil check
 		fmt.Printf("  handleOperations1: calling handle with %d operations\n", len(operations))
 		handle(operations)
 	} else {
@@ -24,7 +24,7 @@ func handleOperations1(id string) {
 
 func handleOperations2(id string) {
 	operations := getOperations(id)
-	if len(operations) != 0 {
+	if len(operations) != 0 { // 👍 empty check
 		fmt.Printf("  handleOperations2: calling handle with %d operations\n", len(operations))
 		handle(operations)
 	} else {

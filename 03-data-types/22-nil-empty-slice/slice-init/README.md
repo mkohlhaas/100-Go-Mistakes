@@ -50,6 +50,29 @@ In Go, **length zero does not mean nil**. All four slices have `len == 0` (so `e
 | 3 | `s = []string{}` | true | false | empty, non-nil slice |
 | 4 | `s = make([]string, 0)` | true | false | empty, non-nil slice |
 
+## Is `[]string(nil)` an initialization syntax?
+
+`[]string(nil)` itself is not special initialization syntax — it is a **typed nil**: it converts the untyped `nil` constant into a `[]string` nil slice.
+
+Whether it counts as initialization depends on the context:
+
+| Form | Is it initialization? | Notes |
+|------|----------------------|-------|
+| `s := []string(nil)` | Yes | Short variable declaration; declares `s` and initializes it to a nil `[]string`. |
+| `var s []string = []string(nil)` | Yes | Explicit declaration with initialization. |
+| `s = []string(nil)` | No (by itself) | Assignment to an already-declared `s`. Not initialization syntax unless it is the first assignment in a declaration. |
+
+A few useful contrasts:
+
+| Expression | Meaning |
+|------------|---------|
+| `var s []string` | `s` is a nil `[]string` (zero value) |
+| `s = nil` | assigns a nil slice (valid — `nil` is assignable to slice types) |
+| `s = []string(nil)` | same as above, but explicit about the type |
+| `s = []string{}` | assigns an empty non-nil slice (`len 0`, but underlying pointer ≠ `nil`) |
+
+So `[]string(nil)` is mainly useful when you want to be explicit that the slice is nil (e.g., returning a typed nil from a function, or disambiguating in a composite literal), rather than as a special initialization syntax.
+
 A **nil slice** has no underlying array. An **empty slice** has a (possibly zero-length) non-nil underlying array.
 
 ## Why the distinction matters

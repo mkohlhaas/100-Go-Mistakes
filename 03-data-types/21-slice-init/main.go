@@ -1,38 +1,28 @@
 package main
 
-func convertEmptySlice(foos []Foo) []Bar {
-	bars := make([]Bar, 0)
+func convertEmptySlice(foos []int) []int {
+	bars := make([]int, 0)
 
-	for _, foo := range foos {
-		bars = append(bars, fooToBar(foo))
+	for i := range foos {
+		bars = append(bars, i)
 	}
 	return bars
 }
 
-func convertGivenCapacity(foos []Foo) []Bar {
-	n := len(foos)
-	bars := make([]Bar, 0, n)
+func convertGivenCapacity(foos []int) []int {
+	bars := make([]int, 0, len(foos))
 
-	for _, foo := range foos {
-		bars = append(bars, fooToBar(foo))
+	for i := range foos {
+		bars = append(bars, i)
 	}
 	return bars
 }
 
-func convertGivenLength(foos []Foo) []Bar {
-	n := len(foos)
-	bars := make([]Bar, n)
+func convertGivenLength(foos []int) []int {
+	bars := make([]int, len(foos))
 
-	for i, foo := range foos {
-		bars[i] = fooToBar(foo)
+	for i := range foos {
+		bars[i] = i
 	}
 	return bars
-}
-
-type Foo struct{}
-
-type Bar struct{}
-
-func fooToBar(_ Foo) Bar {
-	return Bar{}
 }

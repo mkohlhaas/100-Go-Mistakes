@@ -76,3 +76,7 @@ go test -bench=. -benchtime=10x -benchmem
 ## Requirements
 
 - Go 1.22+ (uses `b.Loop()` and the `1_000_000` literal syntax)
+
+## About the `global` variable
+
+Each benchmark builds a map inside `b.Loop()` but never reads it again, so Go could optimize the whole thing away as dead code. Assigning the map to package-level `global` (which outlives the function) forces it to escape to the heap so the work is actually measured.

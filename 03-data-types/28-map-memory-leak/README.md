@@ -1,12 +1,18 @@
-# Map Memory Leak
+# 28-map-memory-leak — Deleting map entries doesn't free memory
 
 Demonstrates that deleting all entries from a Go map does not free the map's backing memory, even after garbage collection.
 
-## What happens
+## The core idea
 
 `main.go` allocates a `map[int][128]byte`, inserts 1,000,000 elements (~294 MB), then deletes every element and runs `runtime.GC()`.
 
 Despite all entries being removed, the process still holds ~287 MB. Go maps never shrink their internal bucket array — deleted entries are marked empty, but the memory stays allocated for the lifetime of the map.
+
+`delete` removes an entry from the map, but it does not free the map's allocated memory. To actually reclaim it, replace the map with a fresh one so the old one becomes unreachable:
+
+```go
+m = make(map[int][128]byte)
+```
 
 ## Output
 
@@ -15,16 +21,6 @@ Despite all entries being removed, the process still holds ~287 MB. Go maps neve
 294 MB
 287 MB
 ```
-
-## The fix
-
-If you need the memory back, replace the map with a fresh one instead of clearing it in place:
-
-```go
-m = make(map[int][128]byte)
-```
-
-The old map becomes unreachable and its memory can be reclaimed by the GC (or reused by the runtime).
 
 ## Run it
 

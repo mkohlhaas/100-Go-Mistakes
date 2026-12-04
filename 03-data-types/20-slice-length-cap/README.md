@@ -60,6 +60,102 @@ s2 := make([]int, len(s1))
 copy(s2, s1)
 ```
 
+## Copy at boundaries
+
+A **boundary** is any place where a slice moves between code you control and code you don't — or where you lose exclusive ownership of it. Common boundaries:
+
+- Passing a slice into a function
+- Returning a slice from a function
+- Making a subslice of someone else's data
+- Sending a slice to another goroutine
+
+At those points, copy if you need isolation.
+
+### Example: passing into a function
+
+**Unsafe** — `logAndAppend` appends to `items`, which may reuse `items`'s backing array and silently corrupt `original`:
+
+```go
+func main() {
+	original := make([]int, 3, 6)   // len=3, cap=6
+	original[0] = 1
+	logAndAppend(original)          // boundary!
+	fmt.Println(original)           // might have changed unexpectedly
+}
+
+func logAndAppend(items []int) {
+	items = append(items, 99)       // writes into shared array if cap allows
+}
+```
+
+**Safe** — copy at the boundary so the function gets its own array:
+
+```go
+func main() {
+	original := make([]int, 3, 6)
+	original[0] = 1
+
+	// copy at boundary
+	safe := append([]int{}, original...)
+	logAndAppend(safe)
+
+	fmt.Println(original)   // guaranteed unchanged
+}
+```
+
+### Example: returning from a function
+
+**Unsafe** — returning an internal slice lets the caller append and corrupt your state:
+
+```go
+type Store struct {
+	data []int
+}
+
+func (s *Store) GetData() []int {
+	return s.data   // boundary! caller now shares s.data's backing array
+}
+
+// caller
+vals := store.GetData()
+vals = append(vals, 99)   // might write into store.data's hidden capacity
+```
+
+**Safe** — return a copy:
+
+```go
+func (s *Store) GetData() []int {
+	out := make([]int, len(s.data))
+	copy(out, s.data)
+	return out   // caller gets independent slice
+}
+```
+
+### Example: subslice
+
+```go
+shared := make([]int, 5, 10)
+sub := shared[1:4]   // boundary: sub shares shared's array
+
+// if you need sub to be independent:
+subCopy := append([]int{}, sub...)
+```
+
+### Rule of thumb
+
+| Situation | Copy? |
+|-----------|-------|
+| You created it, only you hold it, you append to it yourself | No |
+| You pass it to / receive it from code you don't control | **Copy at the boundary** |
+| You return internal slice state to a caller | **Copy at the boundary** |
+| You make a subslice and need isolation | **Copy at the boundary** |
+
+Copy once where the slice crosses the boundary, then you can write and append freely afterward without checking `cap()` every time.
+
+## See also
+
+The follow-up mistake #25 ([slice-append](../25-slice-append/)) zooms in on a specific consequence of this aliasing: `append` can silently mutate a *different* slice that shares the same backing array when it has spare capacity, and shows two ways to prevent it (an explicit copy, or the three-index slice `s[:i:i]` to cap capacity).
+
 ## Output
 
 ```

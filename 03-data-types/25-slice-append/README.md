@@ -62,6 +62,10 @@ f(s[:2:2])   // cap capped at 2 (no spare room)
 
 The three-index form `s[low:high:max]` limits capacity to `max`, so `append` can't reuse `s`'s spare capacity and must allocate fresh.
 
+## See also
+
+This builds directly on mistake #20 ([slice-length-cap](../20-slice-length-cap/)), which explains the `len` vs `cap` distinction and how slices are descriptors over shared backing arrays — the foundation for why the aliasing bug below happens.
+
 ## The takeaway
 
 Never assume `append` is safe to call on a slice you sliced from another slice. If there's spare capacity, `append` writes into the shared array and can corrupt the original slice's contents. To be safe, either:

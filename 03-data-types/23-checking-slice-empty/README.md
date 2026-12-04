@@ -7,14 +7,14 @@ This sample demonstrates a common Go mistake: **checking whether a slice is empt
 ```go
 func handleOperations1(id string) {
 	operations := getOperations(id)
-	if operations != nil {   // ← mistake: checks nil-ness, not emptiness
+	if operations != nil {   // ⚠️ checks nil-ness, not emptiness
 		handle(operations)
 	}
 }
 
 func handleOperations2(id string) {
 	operations := getOperations(id)
-	if len(operations) != 0 {   // ← correct: checks if there are any elements
+	if len(operations) != 0 {   // 👍 checks if there are any elements
 		handle(operations)
 	}
 }

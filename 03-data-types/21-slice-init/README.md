@@ -5,23 +5,23 @@ This code demonstrates **mistake #21 from "100 Go Mistakes":** building a result
 ## The mistake
 
 ```go
-func convertEmptySlice(foos []Foo) []Bar {
-    bars := make([]Bar, 0)   // length 0, capacity 0
+func convertEmptySlice(foos []int) []int {
+    bars := make([]int, 0)   // length 0, capacity 0
 
-    for _, foo := range foos {
-        bars = append(bars, fooToBar(foo))
+    for i := range foos {
+        bars = append(bars, i)
     }
     return bars
 }
 ```
 
-`make([]Bar, 0)` creates a slice with **zero length and zero capacity**. Every `append` that exceeds the current capacity forces Go to:
+`make([]int, 0)` creates a slice with **zero length and zero capacity**. Every `append` that exceeds the current capacity forces Go to:
 
 1. Allocate a new, larger backing array
 2. Copy all existing elements over
 3. Discard the old array
 
-With one million input elements, that means many reallocations and copies — the most expensive way to build a slice.
+With one million elements, that means many reallocations and copies — the most expensive way to build a slice.
 
 ## Better approaches
 
@@ -29,30 +29,28 @@ Pre-allocate so there is at most one allocation:
 
 ```go
 // Option 1: pre-allocate capacity, append
-func convertGivenCapacity(foos []Foo) []Bar {
-    n := len(foos)
-    bars := make([]Bar, 0, n)   // capacity known up front
+func convertGivenCapacity(foos []int) []int {
+    bars := make([]int, 0, len(foos))   // capacity known up front
 
-    for _, foo := range foos {
-        bars = append(bars, fooToBar(foo))
+    for i := range foos {
+        bars = append(bars, i)
     }
     return bars
 }
 
 // Option 2: allocate exact length, assign by index (best when size is known)
-func convertGivenLength(foos []Foo) []Bar {
-    n := len(foos)
-    bars := make([]Bar, n)
+func convertGivenLength(foos []int) []int {
+    bars := make([]int, len(foos))
 
-    for i, foo := range foos {
-        bars[i] = fooToBar(foo)
+    for i := range foos {
+        bars[i] = i
     }
     return bars
 }
 ```
 
-- `make([]Bar, 0, n)` — reserves capacity up front, so `append` never reallocates. One allocation total.
-- `make([]Bar, n)` — allocates once and assigns by index, avoiding `append` overhead entirely. Use this when you know the final size.
+- `make([]int, 0, n)` — reserves capacity up front, so `append` never reallocates. One allocation total.
+- `make([]int, n)` — allocates once and assigns by index, avoiding `append` overhead entirely. Use this when you know the final size.
 
 ## How to run
 
@@ -69,12 +67,18 @@ go test -bench=. -benchmem -run=^$ .
 ## Benchmark results
 
 ```
-BenchmarkConvert_EmptySlice-16        456   2632533 ns/op   0 B/op   0 allocs/op
-BenchmarkConvert_GivenCapacity-16     2202    543631 ns/op   0 B/op   0 allocs/op
-BenchmarkConvert_GivenLength-16       2173    538403 ns/op   0 B/op   0 allocs/op
+BenchmarkConvert_EmptySlice-16         63   24989361 ns/op  41678361 B/op   39 allocs/op
+BenchmarkConvert_GivenCapacity-16     412   2696113 ns/op   8003586 B/op    1 allocs/op
+BenchmarkConvert_GivenLength-16       474   2641400 ns/op   8003587 B/op    1 allocs/op
 ```
 
-`convertEmptySlice` is roughly **5× slower** than the other two because of repeated reallocations and copying. The two pre-allocated versions are close, but `GivenLength` (assign by index) is slightly cleaner and avoids `append` overhead entirely.
+| Approach | Time / op | Allocs / op | Bytes / op |
+|---|---|---|---|
+| `make([]int, 0)` + append | ~25 ms | 39 | ~42 MB |
+| `make([]int, 0, n)` + append | ~2.7 ms | 1 | ~8 MB |
+| `make([]int, n)` + index | ~2.6 ms | 1 | ~8 MB |
+
+`convertEmptySlice` is roughly **7× slower** than the pre-allocated versions because of repeated reallocations and copying. The two pre-allocated versions are close, but `GivenLength` (assign by index) is slightly cleaner and avoids `append` overhead entirely.
 
 ## Takeaway
 
