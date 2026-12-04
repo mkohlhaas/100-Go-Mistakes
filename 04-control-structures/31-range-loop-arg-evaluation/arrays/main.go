@@ -2,6 +2,12 @@ package main
 
 import "fmt"
 
+func main() {
+	listing1()
+	listing2()
+	listing3()
+}
+
 func listing1() {
 	a := [3]int{0, 1, 2}
 	for i, v := range a {
@@ -33,10 +39,4 @@ func listing3() {
 		}
 	}
 	fmt.Println(a) // [0 1 10]
-}
-
-func main() {
-	listing1()
-	listing2()
-	listing3()
 }

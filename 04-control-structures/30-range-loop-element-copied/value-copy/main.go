@@ -12,18 +12,21 @@ type account struct {
 // ⚠️ Mutating the loop variable mutates only the copy, not the original slice element.
 
 func main() {
+	// ⚠️ bug
 	accounts := createAccounts()
 	for _, a := range accounts {
 		a.balance += 1000
 	}
 	fmt.Println(accounts) // [{100} {200} {300}]
 
+	// 👍 the fix: using indexes
 	accounts = createAccounts()
 	for i := range accounts {
 		accounts[i].balance += 1000
 	}
 	fmt.Println(accounts) // [{1100} {1200} {1300}]
 
+	// 👍 the fix: using pointers
 	accountsPtr := createAccountsPtr()
 	for _, a := range accountsPtr {
 		a.balance += 1000
@@ -31,6 +34,7 @@ func main() {
 	printAccountsPtr(accountsPtr) // [{1100} {1200} {1300}]
 }
 
+// values
 func createAccounts() []account {
 	return []account{
 		{balance: 100.},
@@ -39,6 +43,7 @@ func createAccounts() []account {
 	}
 }
 
+// pointers (just the same init code as for values)
 func createAccountsPtr() []*account {
 	return []*account{
 		{balance: 100.},

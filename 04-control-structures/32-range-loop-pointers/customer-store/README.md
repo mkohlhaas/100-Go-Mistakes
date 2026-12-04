@@ -14,53 +14,36 @@ func (s *Store) storeCustomers(customers []Customer) {
 }
 ```
 
-`customer` is a single variable reused across every iteration of the loop. Taking `&customer` always yields the **same address**, so every entry in `s.m` ends up pointing at the last customer's value instead of each individual customer:
+`range` copies each element into the loop variable `customer`. Taking `&customer`
+gives you a pointer to that **copy**, not a pointer into the slice's backing
+array (`&customers[i]`). So every entry in `s.m` points at a distinct copy of
+each customer rather than at the elements inside `customers`:
 
 ```
-key=1, value=&main.Customer{ID:"3", Balance:0}
-key=2, value=&main.Customer{ID:"3", Balance:0}
-key=3, value=&main.Customer{ID:"3", Balance:0}
-```
-
-This is the output on **Go ≤1.21**. On **Go ≥1.22** (including the Go 1.27 used here), each range-iteration variable is distinct, so `&customer` is a different address every iteration and this particular bug no longer occurs. That's why running `go run main.go` today shows correct output even for the "buggy" version — the `%p` addresses printed inside the loop confirm each iteration has its own variable:
-
-```
-=== storeCustomers (buggy) ===
-0x159fbda72048
-0x159fbda72060
-0x159fbda72078
-key=1, value=&main.Customer{ID:"1", Balance:10}
-key=2, value=&main.Customer{ID:"2", Balance:-10}
-key=3, value=&main.Customer{ID:"3", Balance:0}
-=== storeCustomers2 (copy before &) ===
+=== storeCustomers ===
+0xbbf2621c030
+0xbbf2621c048
+0xbbf2621c060
 key=3, value=&main.Customer{ID:"3", Balance:0}
 key=1, value=&main.Customer{ID:"1", Balance:10}
 key=2, value=&main.Customer{ID:"2", Balance:-10}
-=== storeCustomers3 (index into slice) ===
-key=1, value=&main.Customer{ID:"1", Balance:10}
-key=2, value=&main.Customer{ID:"2", Balance:-10}
-key=3, value=&main.Customer{ID:"3", Balance:0}
 ```
+(Map iteration order is non-deterministic; the key order may vary.)
 
-The addresses differ per iteration on modern Go, so no aliasing happens. To see the bug reproduce, test against Go ≤1.21: all three map entries then point at customer 3.
+(The addresses differ per iteration on Go ≥1.22, so entries no longer all alias
+the last customer — but they still point at copies, not the slice elements.)
 
-## The fixes
+That matters because mutating through `s.m[id]` mutates the copy, not the
+original slice element, and any code that expects `s.m` to reflect changes made
+to `customers[i]` will be disappointed.
 
-**Copy the value before taking its address:**
+## The fix
+
+**Index into the slice directly** — this takes the address of each element in
+the backing array, with no copy at all:
 
 ```go
-func (s *Store) storeCustomers2(customers []Customer) {
-	for _, customer := range customers {
-		current := customer
-		s.m[current.ID] = &current
-	}
-}
-```
-
-**Index into the slice directly (preferred):**
-
-```go
-func (s *Store) storeCustomers3(customers []Customer) {
+func (s *Store) storeCustomers(customers []Customer) {
 	for i := range customers {
 		customer := &customers[i]
 		s.m[customer.ID] = customer
@@ -68,11 +51,21 @@ func (s *Store) storeCustomers3(customers []Customer) {
 }
 ```
 
-`storeCustomers3` avoids an extra copy entirely by taking the address of each slice element directly.
+This is the preferred fix: it avoids the copy entirely and the stored pointers
+refer to the actual slice elements.
 
-**Note on `current := customer`:** On **Go ≥1.22**, this copy is superfluous — each range iteration already has its own variable, so `&customer` is unique per iteration. `storeCustomers2` could drop the `current := customer` line and still be correct on modern Go. The copy was only required on Go ≤1.21.
+If you must range by value, copy before taking the address:
 
-`storeCustomers3` remains the preferred fix on all versions because it avoids the copy entirely and points directly into the slice's backing array.
+```go
+for _, customer := range customers {
+	current := customer
+	s.m[current.ID] = &current
+}
+```
+
+On Go ≥1.22 this copy is unnecessary for correctness (each iteration already
+has its own variable), but it still produces pointers to copies rather than to
+the slice elements, so the index-based version above remains cleaner.
 
 ## Run it
 
@@ -84,4 +77,6 @@ go run main.go
 
 ## Lesson
 
-Never store `&loopVar` from a `for ... range` loop unless you've first copied the variable into a new local, or you index into the underlying slice/array. This is one of the most common Go mistakes, especially when building maps or slices of pointers inside a loop.
+Never store `&loopVar` from a `for ... range` loop expecting it to point at the
+collection element — it points at a copy. Index into the underlying slice or
+array (`&customers[i]`) instead.
