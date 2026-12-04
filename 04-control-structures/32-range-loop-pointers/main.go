@@ -1,4 +1,3 @@
-// Package concepts demonstrates mistake #32: range loop pointers.
 package main
 
 import "fmt"
@@ -119,6 +118,12 @@ func main() {
 			i, &items[i], i, ptrs[i], &items[i] == ptrs[i])
 	}
 	fmt.Println()
+
+	// --- Mistake: mutating through ptrs[i] mutates a copy, not the element ---
+	for _, p := range ptrs {
+		p.val *= 10 // mutates the copy that ptrs[i] points at — items[i] is unchanged
+	}
+	fmt.Println("After mutating through ptrs[i]: items =", items) // [{a 1} {b 2} {c 3}] — unchanged
 
 	// --- Fix: mutate through the index ---
 	// `items[i]` refers directly to the element in the backing array — no copy.

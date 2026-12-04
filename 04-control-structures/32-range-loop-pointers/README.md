@@ -1,79 +1,85 @@
-# Range loop pointers — Mistake #32
+# Range loop pointers — concepts
 
-Examples from *100 Go Mistakes and How to Avoid Them*, mistake **32**:
+Example from *100 Go Mistakes and How to Avoid Them*, mistake #32:
 a `range` loop **copies each element into the loop variable**, so taking the
-address of the loop variable (`&v`) does not point at the collection element
-— it points at a copy of it. Storing `&v` therefore gives you pointers to
-copies, not to the actual elements, which leads to bugs when those pointers are
-saved into maps, slices, or other long-lived structures.
+address of the loop variable (`&v`) does not give you a pointer to the
+collection element — it gives you a pointer to the loop variable itself.
+Mutating through that pointer mutates a copy of the element, not the element
+itself — on every iteration.
 
-This directory contains two focused examples:
+## The code
 
-- [`concepts/`](./concepts) — pointers as map values, copying large structs
-  out of maps, pointers avoiding the copy, and the range-loop-pointer mistake
-  including Go 1.22 per-iteration variable semantics.
-- [`customer-store/`](./customer-store) — storing `&customer` from a `range`
-  loop into a map, why every entry points at a copy instead of the element, and
-  two fixes (copy before `&`, or index into the slice directly).
+`main.go` walks through four ideas:
 
-## The core rule
+* **`Store.Put`** — pointers stored as map values. A value receiver can still
+  mutate the shared map, because a map is a reference type: copying the struct
+  copies only the map header, not the underlying hash table.
+* **`updateMapValue`** — reading a `LargeStruct` out of a map yields a copy.
+  Mutating the copy is discarded unless you write it back (`mapValue[id] =
+  value`). The copy is expensive because `LargeStruct` is padded to ~8 KiB.
+* **`updateMapPointer`** — storing `*LargeStruct` lets you mutate in place with
+  no copy and no write-back.
+* **The range loop** — `&v` addresses a copy of the element, not the element
+  itself.
+
+## The mistake
+
+Taking the address of a range loop variable and expecting it to point at each
+element in turn:
 
 ```go
-for _, v := range slice {
-    pointers = append(pointers, &v) // &v is &a copy, not &slice[i]
+// ⚠️ BUG: &v is a pointer to a copy, not to slice[i]
+for _, v := range sliceOfLarge {
+	pointers = append(pointers, &v) // entries may alias the same copy
+	v.foo = "bar"                   // mutates the copy, not the element
 }
 ```
 
-`range` assigns each element to a fresh copy in `v`. Taking `&v` gives you the
-address of that copy, not the address of the element inside the backing array
-or map.
-Mutating through `&v` mutates the copy, not the element; stashing `&v` in a
-map or slice can alias the wrong variable entirely.
-
 ## The fix
 
-When you need to modify or remember elements while ranging, avoid copying:
+When you need to modify elements inside a `range` loop, avoid copying the
+element:
 
-* **Slices:** mutate through the index, or take the address of the element
-  directly:
+* For **maps**, store pointers (`map[string]*LargeStruct`) and mutate through
+  the pointer, as in `updateMapPointer`.
+* For **slices**, mutate through the index rather than the copied value:
 
-  ```go
-  for i := range items {
-      items[i].val *= 10
-  }
-  ```
+```go
+for i := range sliceOfLarge {
+	sliceOfLarge[i].foo = "bar" // mutates the original element
+}
+```
 
-  ```go
-  for i := range customers {
-      s.m[customers[i].ID] = &customers[i] // points into the backing array
-  }
-  ```
+Or range over a slice of pointers so the loop variable is already a pointer to
+the element.
 
-* **Maps:** store pointers (`map[string]*T`) and mutate through the pointer,
-  so there is no copy to write back:
+## Run it
 
-  ```go
-  m[id].foo = "bar" // mutates the original element directly
-  ```
-
-## How to run
-
-Each subdirectory is a standalone `main` package:
-
-```sh
-cd concepts      # or customer-store
+```bash
 go run main.go
 ```
 
-## Related files
+Example output:
 
-- `concepts/main.go` — map pointers, large-struct copies, range-loop variables
-- `concepts/README.md` — detailed walk-through of the concept example
-- `customer-store/main.go` — buggy and fixed customer storage in a map
-- `customer-store/README.md` — detailed walk-through of the customer-store example
+```
+Store has 2 entries (pointers stored by value receiver)
+
+After updateMapValue: "bar"
+
+After updateMapPointer: "bar" (mutated in place)
+
+--- Proof that ptrs point to copies, not slice elements ---
+&items[0] = 0x...  ptrs[0] = 0x...  same? false
+&items[1] = 0x...  ptrs[1] = 0x...  same? false
+&items[2] = 0x...  ptrs[2] = 0x...  same? false
+
+After mutating through ptrs[i]: items = [{a 1} {b 2} {c 3}]
+
+After mutating by index: items = [{a 10} {b 20} {c 30}]
+```
 
 ## Reference
 
 - [Go spec — For statements with range](https://go.dev/ref/spec#For_statements)
 - [Go Blog — Go 1.22 loop variable semantics](https://go.dev/blog/loopvar-semantics)
-- Example **32** ("range loop pointers") from *100 Go Mistakes and How to Avoid Them*.
+- This is example **32** ("range loop pointers") from *100 Go Mistakes and How to Avoid Them*.
