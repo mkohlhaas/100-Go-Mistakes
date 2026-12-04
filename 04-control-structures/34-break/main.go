@@ -8,10 +8,8 @@ import (
 
 func main() {
 	listing1()
-	fmt.Println()
 
 	listing2()
-	fmt.Println()
 
 	runListing3()
 	runListing4()
@@ -24,9 +22,10 @@ func listing1() {
 		switch i {
 		default:
 		case 2:
-			break
+			break // ⚠️ SA4011: ineffective break statement. Did you mean to break out of the outer loop?
 		}
 	}
+	fmt.Println()
 }
 
 func listing2() {
@@ -37,9 +36,10 @@ loop:
 		switch i {
 		default:
 		case 2:
-			break loop
+			break loop // 👍
 		}
 	}
+	fmt.Println()
 }
 
 func listing3(ctx context.Context, ch <-chan int) {
@@ -49,7 +49,7 @@ func listing3(ctx context.Context, ch <-chan int) {
 			// Do something
 		case <-ctx.Done():
 			// Output: listing3 still spinning after ctx canceled — break exits the select, not the for loop
-			break
+			break // ⚠️ SA4011: ineffective break statement. Did you mean to break out of the outer loop?
 		}
 	}
 }
@@ -62,7 +62,7 @@ loop:
 			// Do something
 		case <-ctx.Done():
 			// Output: listing4 returned — break loop exits the for loop
-			break loop
+			break loop // 👍
 		}
 	}
 }
@@ -82,7 +82,7 @@ func runListing3() {
 		fmt.Println("listing3 returned")
 	case <-time.After(150 * time.Millisecond):
 		cancel()
-		fmt.Println("listing3 still spinning after ctx canceled — break exits the select, not the for loop")
+		fmt.Println("⚠️ listing3 still spinning after ctx canceled — break exits the select, not the for loop")
 	}
 }
 
@@ -98,5 +98,5 @@ func runListing4() {
 
 	cancel()
 	<-done
-	fmt.Println("listing4 returned — break loop exits the for loop")
+	fmt.Println("👍 listing4 returned — break loop exits the for loop")
 }

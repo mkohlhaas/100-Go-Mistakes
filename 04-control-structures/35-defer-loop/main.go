@@ -26,7 +26,7 @@ func readFiles1(ch <-chan string) (err error) {
 			}
 		}()
 
-		// Do something with file
+		// Do something with file...
 	}
 	return nil
 }
@@ -54,11 +54,11 @@ func readFile(path string) (err error) {
 		}
 	}()
 
-	// Do something with file
+	// Do something with file...
 	return nil
 }
 
-// with immediately-invoked closure
+// with immediately-invoked closure (acts like a helper function)
 func readFiles3(ch <-chan string) error {
 	for path := range ch {
 		// the closure
@@ -74,7 +74,7 @@ func readFiles3(ch <-chan string) error {
 				}
 			}()
 
-			// Do something with file
+			// Do something with file...
 			return nil
 		}()
 		if err != nil {
