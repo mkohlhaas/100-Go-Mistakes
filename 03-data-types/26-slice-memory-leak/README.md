@@ -80,3 +80,6 @@ cd slice-pointers  && go run main.go
 - `03-data-types/24-slice-copy/` — `copy` vs `append` semantics.
 - `03-data-types/25-slice-append/` — append growth and capacity.
 - `03-data-types/28-map-memory-leak/` — another retained-reference memory leak.
+- `05-strings/41-substring-memory-leak/` — the string counterpart: slicing a log line keeps the whole string alive; `strings.Clone` or `[]byte` conversion copies it out.
+
+In each case the small retained view pins the entire backing array, and the fix is the same — copy out the data you actually need instead of keeping a view into the larger allocation.

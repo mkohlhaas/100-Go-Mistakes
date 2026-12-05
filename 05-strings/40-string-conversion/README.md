@@ -37,6 +37,25 @@ getBytes2: "hello, world!"
 
 Both produce the same result, but `getBytes2` avoids two full allocations per call.
 
+## Benchmarks
+
+Measured on Go 1.27 with `go test -bench=. -benchmem`. The conversion cost scales with input size, so a small input hides it while a ~1 MB input exposes it clearly:
+
+| Benchmark | Path | ns/op | B/op | allocs/op |
+|-----------|------|-------|------|-----------|
+| `BenchmarkGetBytes1` | `[]byte → string → []byte` (small input) | 478.7 | 560 | 3 |
+| `BenchmarkGetBytes2` | `[]byte → []byte` (small input) | 389.2 | 544 | 2 |
+| `BenchmarkGetBytes1Big` | `[]byte → string → []byte` (~1 MB) | 3,578,429 | 4,030,276 | 27 |
+| `BenchmarkGetBytes2Big` | `[]byte → []byte` (~1 MB) | 983,230 | 2,129,709 | 25 |
+
+On ~1 MB, the round-trip costs roughly **2.6 ms extra per call** (~3.6× slower) and allocates about **1.9 MB extra** (~2× the memory) compared to staying in `[]byte` land.
+
+Run the benchmarks yourself:
+
+```bash
+go test -bench=. -benchmem -run=^$ ./05-strings/40-string-conversion/
+```
+
 ## Key takeaway
 
 When processing `[]byte`, keep it as `[]byte` as long as possible. Convert to `string` only when you actually need one (for example, to use it as a map key or to call an API that requires strings), and avoid round-trips like `[]byte → string → []byte`.

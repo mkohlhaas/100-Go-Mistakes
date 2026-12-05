@@ -6,7 +6,7 @@ var global string
 
 func BenchmarkConcatV1(b *testing.B) {
 	var local string
-	s := getInput()
+	s := makeBenchStrings()
 
 	for b.Loop() {
 		local = concat1(s)
@@ -16,7 +16,7 @@ func BenchmarkConcatV1(b *testing.B) {
 
 func BenchmarkConcatV2(b *testing.B) {
 	var local string
-	s := getInput()
+	s := makeBenchStrings()
 
 	for b.Loop() {
 		local = concat2(s)
@@ -26,7 +26,7 @@ func BenchmarkConcatV2(b *testing.B) {
 
 func BenchmarkConcatV3(b *testing.B) {
 	var local string
-	s := getInput()
+	s := makeBenchStrings()
 
 	for b.Loop() {
 		local = concat3(s)
@@ -34,7 +34,7 @@ func BenchmarkConcatV3(b *testing.B) {
 	global = local
 }
 
-func getInput() []string {
+func makeBenchStrings() []string {
 	n := 1_000
 	s := make([]string, n)
 	for i := range n {

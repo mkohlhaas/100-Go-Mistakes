@@ -16,9 +16,8 @@ func main() {
 	fmt.Println(utf8.RuneCountInString(s)) // 1
 
 	for _, r := range s {
-		fmt.Printf("%c ", r) // €
+		fmt.Printf("%c\n", r) // €
 	}
-	fmt.Println()
 
 	// Indexing bytes directly can split a multi-byte rune in two.
 	// Convert to []rune to index characters safely.

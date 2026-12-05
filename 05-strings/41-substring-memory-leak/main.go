@@ -18,6 +18,8 @@ func main() {
 	s2 = string([]rune(s1)[:5])
 	fmt.Println(s2) // Hêllo
 
+	fmt.Println()
+
 	// Real-world scenario: extract a fixed-length id from a log line and keep it.
 	s := &store{}
 	logs := []string{
@@ -37,7 +39,11 @@ func main() {
 			fmt.Println("handleLog3:", err)
 		}
 	}
-	fmt.Println("stored UUIDs:", s.uuids)
+	fmt.Println()
+	fmt.Println("Stored UUIDs:")
+	for _, uuid := range s.uuids {
+		fmt.Println("  -", uuid)
+	}
 }
 
 type store struct {
@@ -52,7 +58,7 @@ func (s *store) handleLog1(log string) error {
 	// stays in memory for as long as uuid is retained.
 	uuid := log[:36]
 	s.uuids = append(s.uuids, uuid)
-	// Do something
+	// Do something ...
 	return nil
 }
 
@@ -60,10 +66,10 @@ func (s *store) handleLog2(log string) error {
 	if len(log) < 36 {
 		return errors.New("log is not correctly formatted")
 	}
-	// Fixed: convert the slice back to a string via []byte, which forces a copy.
+	// 👍 Fixed: convert the slice back to a string via []byte, which forces a copy.
 	uuid := string([]byte(log[:36]))
 	s.uuids = append(s.uuids, uuid)
-	// Do something
+	// Do something ...
 	return nil
 }
 
@@ -71,9 +77,9 @@ func (s *store) handleLog3(log string) error {
 	if len(log) < 36 {
 		return errors.New("log is not correctly formatted")
 	}
-	// Fixed: strings.Clone (Go 1.17+) copies the substring explicitly.
+	// 👍 Fixed: strings.Clone (Go 1.17+) copies the substring explicitly.
 	uuid := strings.Clone(log[:36])
 	s.uuids = append(s.uuids, uuid)
-	// Do something
+	// Do something ...
 	return nil
 }
