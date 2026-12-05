@@ -15,16 +15,17 @@ func main() {
 	}()
 
 	f()
+	checkWriteHeaderCode(500) // never reached — f() panics first
 }
 
 func f() {
 	fmt.Println("a")
 	panic("foo")   // panics instead of returning an error
-	fmt.Println("b")
+	// fmt.Println("b") // 👍 unreachable code [default]
 }
 ```
 
-When `f()` panics with `"foo"`, execution stops immediately, the deferred `recover()` runs, and `"b"` is never printed. The caller has to wrap every call in a `defer/recover` block to keep the program alive — which is awkward and easy to forget.
+When `f()` panics with `"foo"`, execution stops immediately, the deferred `recover()` runs, and nothing after the panic (including `checkWriteHeaderCode(500)`) ever runs. The caller has to wrap every call in a `defer/recover` block to keep the program alive — which is awkward and easy to forget.
 
 ## The fix
 
