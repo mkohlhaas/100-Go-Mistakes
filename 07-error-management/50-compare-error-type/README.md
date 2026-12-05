@@ -52,6 +52,41 @@ Both walk the wrapped error chain, but they answer different questions:
 | **Target** | An `error` **value** (usually a sentinel variable) | A pointer to a **type** or interface |
 | **Returns** | `true` / `false` | `true` / `false`, plus the matching value |
 
+## What “a pointer to a type or interface” means
+
+`errors.As` needs an address to write the matched error into, so its `target` argument is always a pointer.
+
+**Pointer to a type** — the target is a concrete error type:
+
+```go
+var perr *os.PathError
+if errors.As(err, &perr) {
+    fmt.Println("failed op:", perr.Op)
+}
+```
+
+`perr` starts as `nil`. If `err` (or anything it wraps) is a `*os.PathError`, `errors.As` sets `perr` to that error and returns `true`.
+
+**Pointer to an interface** — the target is an interface variable, most commonly `error` itself:
+
+```go
+var targetErr error
+if errors.As(err, &targetErr) {
+    // targetErr holds the matched error as an interface
+}
+```
+
+### Why `var perr *os.PathError` and not `var perr os.PathError`?
+
+`os.PathError` only satisfies the `error` interface as a pointer (`*os.PathError`), because its `Error()` method has a pointer receiver. The value type `os.PathError` does not implement `error`.
+
+`errors.As` requires two things:
+
+1. A **non-nil pointer** it can write into — passing a value panics with `target must be a non-nil pointer`.
+2. The pointed-to type must implement `error` — `os.PathError` does not, but `*os.PathError` does.
+
+So `var perr *os.PathError` followed by `&perr` is required: `errors.As` writes the match into `perr`, and the type it inspects (`*os.PathError`) is the one that implements `error`.
+
 Use `errors.Is` for sentinel errors (`io.EOF`, `os.ErrNotExist`, package-level `var ErrX`):
 
 ```go

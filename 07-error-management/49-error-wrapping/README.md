@@ -8,10 +8,10 @@ When wrapping an error you must use the `%w` verb in `fmt.Errorf`. Using `%v` (o
 
 ## Code walkthrough
 
-`main.go` contains four listings:
+`main.go` contains five listings:
 
 - **listing1** – returns the error unwrapped. Simple, but adds no context.
-- **listing2** – wraps the error in a custom `BarError` struct using string concatenation. The original error is preserved as a field, but because there is no `Unwrap() error` method, `errors.Is` and `errors.Unwrap` cannot reach it.
+- **listing2** – wraps the error in a custom `WrappedError` struct using string concatenation. The original error is preserved as a field, but because there is no `Unwrap() error` method, `errors.Is` and `errors.Unwrap` cannot reach it.
 - **listing3** – **correct.** Uses `fmt.Errorf("bar failed: %w", err)`. The `%w` verb wraps the error and makes it accessible via `errors.Unwrap`, so `errors.Is(err, barError{})` works.
 - **listing4** – **incorrect.** Uses `fmt.Errorf("bar failed: %v", err)`. The `%v` verb formats the error into a plain string; the original error is lost and cannot be unwrapped.
 - **listing5** – **longer chain.** Wraps `listing3`'s error with another `%w`, producing a chain `listing5 -> listing3 -> bar`. `errors.Unwrap` can walk each layer, and `errors.Is` still matches the root `barError{}` at the bottom of the chain.

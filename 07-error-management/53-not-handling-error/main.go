@@ -2,10 +2,14 @@ package main
 
 import "errors"
 
+func notify() error {
+	return errors.New("failed to notify")
+}
+
 func listing1() {
 	// ...
 
-	notify()
+	notify() // ⚠️ Error return value is not checked
 }
 
 func listing2() {
@@ -19,8 +23,4 @@ func listing2() {
 func main() {
 	listing1()
 	listing2()
-}
-
-func notify() error {
-	return errors.New("failed to notify")
 }

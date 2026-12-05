@@ -33,6 +33,71 @@ The mistakes in this chapter all violate that principle in one way or another:
 - **#53** ignores errors, leading to silent failures and corrupted state.
 - **#54** throws away errors from deferred cleanup, hiding resource-release problems.
 
+## Error Wrapping
+
+Error wrapping is a way to add context to an error while still preserving the original error underneath. It lets you annotate errors as they bubble up the call stack without losing the ability to check what actually went wrong.
+
+### `fmt.Errorf` with `%w` (Go 1.13+)
+
+Use `%w` instead of `%v` or `%s` when formatting an error into a new error:
+
+```go
+func readConfig(path string) error {
+    f, err := os.Open(path)
+    if err != nil {
+        // wrap: adds context, keeps the original error
+        return fmt.Errorf("open config %q: %w", path, err)
+    }
+    defer f.Close()
+    // ...
+}
+```
+
+`%w` returns an error that supports unwrapping, so callers can still reach the original error.
+
+### Inspecting wrapped errors
+
+- **`errors.Is(err, target)`** — walks the chain and reports whether `err` matches `target` anywhere:
+
+```go
+if errors.Is(err, os.ErrNotExist) {
+    // the original error was "file not exist", even if wrapped
+}
+```
+
+- **`errors.As(err, &target)`** — finds the first error in the chain that matches `target`'s type and sets it:
+
+```go
+var pathErr *os.PathError
+if errors.As(err, &pathErr) {
+    fmt.Println(pathErr.Path) // the path that failed
+}
+```
+
+- **`errors.Unwrap(err)`** — returns the next error in the chain (one level only).
+
+### Why bother?
+
+Without wrapping, you'd lose information:
+
+```go
+// BAD: context is lost
+return fmt.Errorf("open config %q: %v", path, err)
+// now callers can't do errors.Is(err, os.ErrNotExist)
+```
+
+With wrapping, you get both:
+1. A useful message at each layer ("open config ...", "load settings ...", "startup failed ...")
+2. The ability to programmatically detect specific root causes (`os.ErrNotExist`, a custom sentinel, a typed error, etc.)
+
+### Older Go (< 1.13)
+
+Before `%w` existed, people used custom types with an `Unwrap() error` method, or just `%v` and accepted that the original error was unreachable. If you're maintaining old code, look for `Unwrap()` methods — that's the same mechanism under the hood.
+
+### Key takeaway
+
+Always use `%w` (not `%v`) when wrapping errors with `fmt.Errorf`, and ensure custom wrapper types implement `Unwrap() error`, so the error chain remains inspectable. See mistake **#49** (`49-error-wrapping/`) for the concrete example.
+
 ## Running the examples
 
 Each subdirectory is a standalone Go module-free program. Run any one with:

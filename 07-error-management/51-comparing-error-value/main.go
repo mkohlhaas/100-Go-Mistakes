@@ -8,7 +8,7 @@ import (
 
 func listing1(err error) {
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if err == sql.ErrNoRows { // ⚠️ compares error value with ==
 			fmt.Println("listing1: detected no rows via ==")
 		} else {
 			fmt.Println("listing1: missed no rows (err wrapped, == fails)")
@@ -18,7 +18,7 @@ func listing1(err error) {
 
 func listing2(err error) {
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, sql.ErrNoRows) { // 👍 compares error value with errors.Is
 			fmt.Println("listing2: detected no rows via errors.Is")
 		} else {
 			fmt.Println("listing2: missed no rows")
@@ -26,16 +26,12 @@ func listing2(err error) {
 	}
 }
 
-func query(ok bool) error {
-	if !ok {
-		return nil
-	}
-
+func query() error {
 	// Simulate a driver wrapping sql.ErrNoRows with %w.
-	return fmt.Errorf("query failed: %w", sql.ErrNoRows)
+	return fmt.Errorf("query failed: %w", sql.ErrNoRows) // wrapping the error with %w
 }
 
 func main() {
-	listing1(query(true)) // listing1: missed no rows (err wrapped, == fails)
-	listing2(query(true)) // listing2: detected no rows via errors.Is
+	listing1(query()) // Output: "listing1: missed no rows (err wrapped, == fails)"
+	listing2(query()) // Output: "listing2: detected no rows via errors.Is"
 }

@@ -5,9 +5,9 @@ import (
 	"fmt"
 )
 
-func bar() error {
-	return barError{}
-}
+// ------------ //
+// 1. Bar Error //
+// ------------ //
 
 type barError struct{}
 
@@ -15,6 +15,27 @@ func (b barError) Error() string {
 	return "bar error"
 }
 
+func bar() error {
+	return barError{}
+}
+
+// ------------ //
+// 2. Bar Error //
+// ------------ //
+
+type WrappedError struct {
+	Err error
+}
+
+func (w WrappedError) Error() string {
+	return "bar failed:" + w.Err.Error()
+}
+
+// -------- //
+// Listings //
+// -------- //
+
+// unwrapped error
 func listing1() error {
 	err := bar()
 	if err != nil {
@@ -24,23 +45,27 @@ func listing1() error {
 	return nil
 }
 
-type BarError struct {
-	Err error
-}
+// Output:
+// listing1 (unwrapped) -> bar error
+//   errors.Unwrap: <nil>
+//   errors.Is(barError{}): true
 
-func (b BarError) Error() string {
-	return "bar failed:" + b.Err.Error()
-}
-
+// wrapping error directly
 func listing2() error {
 	err := bar()
 	if err != nil {
-		return BarError{Err: err}
+		return WrappedError{Err: err}
 	}
 	// ...
 	return nil
 }
 
+// Output:
+// listing2 (custom wrapper, no Unwrap) -> bar failed:bar error
+//   errors.Unwrap: <nil>
+//   errors.Is(barError{}): false
+
+// wrapping error with fmt.Errorf and %w
 func listing3() error {
 	err := bar()
 	if err != nil {
@@ -50,6 +75,12 @@ func listing3() error {
 	return nil
 }
 
+// Output:
+// listing3 (%w wraps error) -> bar failed: bar error
+//   errors.Unwrap: bar error
+//   errors.Is(barError{}): true
+
+// ⚠️ BUG: %v instead of %w
 func listing4() error {
 	err := bar()
 	if err != nil {
@@ -59,7 +90,12 @@ func listing4() error {
 	return nil
 }
 
-// listing5 builds a longer chain: listing5 -> listing3 -> bar.
+// Output:
+// listing4 (%v loses error) -> bar failed: bar error
+//   errors.Unwrap: <nil>
+//   errors.Is(barError{}): false
+
+// listing5 builds a longer error chain: listing5 -> listing3 -> bar
 func listing5() error {
 	err := listing3()
 	if err != nil {
@@ -67,6 +103,15 @@ func listing5() error {
 	}
 	return nil
 }
+
+// Output:
+// listing5 (longer chain) -> outer operation failed: bar failed: bar error
+//   errors.Unwrap: bar failed: bar error
+//   errors.Is(barError{}): true
+
+// ---- //
+// Main //
+// ---- //
 
 func main() {
 	listings := []struct {
@@ -91,18 +136,6 @@ func main() {
 		fmt.Printf("  errors.Unwrap: %v\n", unwrapped)
 		fmt.Printf("  errors.Is(barError{}): %v\n", errors.Is(err, barError{}))
 	}
-	fmt.Println()
-
-	// Demonstrate that only listing3's wrapped error can be matched with errors.Is.
-	err3 := listing3()
-	if errors.Is(err3, barError{}) {
-		fmt.Println("listing3: errors.Is matches barError{} (correct wrapping with %w)")
-	}
-
-	err4 := listing4()
-	if !errors.Is(err4, barError{}) {
-		fmt.Println("listing4: errors.Is does NOT match barError{} (lost the original error)")
-	}
 
 	// Walk a longer chain: listing5 -> listing3 -> bar.
 	err5 := listing5()
@@ -112,4 +145,12 @@ func main() {
 		fmt.Printf("  %v\n", err)
 	}
 	fmt.Printf("  errors.Is(err5, barError{}): %v\n", errors.Is(err5, barError{}))
+
+	// Output:
+	// listing5 chain walk:
+	//
+	//	outer operation failed: bar failed: bar error
+	//	bar failed: bar error
+	//	bar error
+	//	errors.Is(err5, barError{}): true
 }

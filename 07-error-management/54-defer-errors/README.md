@@ -19,13 +19,14 @@ defer rows.Close()   // error from Close() is silently discarded
 
 | Function | Approach | Drawback |
 |----------|----------|----------|
-| `getBalance1` | `defer rows.Close()` | Error from `Close()` is silently ignored. |
-| `getBalance2` | `defer func() { _ = rows.Close() }()` | Same as above, just explicit about ignoring. |
-| `getBalance3` | Named returns + deferred closure | Captures both the original `err` and `Close()`'s error, logging or propagating them appropriately. |
+| `getBalance1` (recommended) | Named returns + `errors.Join` | Requires Go 1.20+; caller must use `errors.Is`/`errors.As` to inspect individual errors. |
+| `getBalance2` | `defer rows.Close()` | Error from `Close()` is silently ignored. |
+| `getBalance3` | `defer func() { _ = rows.Close() }()` | Same as above, just explicit about ignoring. |
+| `getBalance4` | Named returns + deferred closure | Captures both errors but logs/drops the close error when a primary error exists. |
 
 ## Recommended pattern
 
-Use named return values so the deferred closure can inspect and combine both errors:
+When both the primary error and the cleanup error are independently actionable, combine them with `errors.Join` (Go 1.20+). Use named return values so the deferred closure can reassign `err`:
 
 ```go
 func getBalance(db *sql.DB, clientID string) (balance float32, err error) {
@@ -35,11 +36,7 @@ func getBalance(db *sql.DB, clientID string) (balance float32, err error) {
     }
     defer func() {
         if closeErr := rows.Close(); closeErr != nil {
-            if err == nil {
-                err = closeErr   // surface the close error if nothing else failed
-            } else {
-                log.Printf("failed to close rows: %v", closeErr)
-            }
+            err = errors.Join(err, closeErr) // combine primary + close error
         }
     }()
 
@@ -48,11 +45,15 @@ func getBalance(db *sql.DB, clientID string) (balance float32, err error) {
 }
 ```
 
+`errors.Join` returns `nil` if all inputs are `nil`, and `errors.Is`/`errors.As` check against every error in the joined set. It requires Go 1.20 or later.
+
 ## What's idiomatic?
 
-There isn't one single "most idiomatic" answer — it depends on whether the close error is equally important to the caller or just diagnostic noise. Here are the three common patterns and when to use each.
+It depends on whether the close error is equally important to the caller or just diagnostic noise:
 
-### 1. Log the close error, return the primary error (very common for deferred cleanup)
+### Log the close error, return the primary error
+
+Best when the primary error is what the caller should act on and the close failure is secondary operator diagnostics:
 
 ```go
 defer func() {
@@ -66,11 +67,9 @@ defer func() {
 }()
 ```
 
-This is arguably the most common idiom for `defer` cleanup when an earlier operation already failed. The caller gets the original, actionable error (e.g. "query failed"), and the close failure is recorded in logs for operators without cluttering the error contract.
+### Return only the close error if there's no primary error
 
-### 2. Return only the close error if there's no primary error
-
-If `db.Query` succeeded but `rows.Close()` fails, you should return `closeErr` so the caller knows cleanup didn't happen:
+If `db.Query` succeeded but `rows.Close()` fails, return `closeErr` so the caller knows cleanup didn't happen:
 
 ```go
 defer func() {
@@ -80,9 +79,9 @@ defer func() {
 }()
 ```
 
-### 3. Combine both errors (when both matter to the caller)
+### Combine both errors with `errors.Join` (recommended when both matter)
 
-If the caller genuinely needs to inspect both failures, use `errors.Join` (Go 1.20+):
+If the caller genuinely needs to inspect both failures, `errors.Join` is the cleanest approach:
 
 ```go
 defer func() {
@@ -92,17 +91,17 @@ defer func() {
 }()
 ```
 
-Or with `fmt.Errorf` and `%w` on older Go versions, though `errors.Join` is cleaner for multiple peers.
+On older Go versions (pre-1.20), `fmt.Errorf` with `%w` only wraps a single error, so you'd need a custom multi-error type instead.
 
 ## Rule of thumb
 
 | Situation | Idiomatic choice |
 |-----------|-----------------|
+| Both errors are independently actionable | `errors.Join(err, closeErr)` |
 | Primary operation already failed | Log close error, return original error |
 | Primary succeeded, cleanup failed | Return close error |
-| Both errors are independently actionable | `errors.Join(err, closeErr)` |
 
-So the `log.Printf` version in `getBalance3` is idiomatic because the query error is usually what the caller cares about; the close error is secondary diagnostics. Wrapping would be appropriate if callers need to distinguish or retry based on the close failure specifically.
+`getBalance1` uses the `errors.Join` approach because it surfaces both failures to the caller without losing either one.
 
 ## Possible ways to wrap an error
 
@@ -127,6 +126,21 @@ err := errors.Join(err1, err2)
 
 Returns `nil` if all inputs are `nil`. `errors.Is` and `errors.As` check against any error in the joined set.
 
+#### When to use it
+
+Use `errors.Join` to aggregate **independent, peer-level** errors where the caller genuinely needs to know about every failure. The classic case is deferred cleanup: the main operation failed *and* `Close()` also failed, and both are actionable.
+
+#### When NOT to use it
+
+| Situation | Use instead | Why |
+|-----------|-------------|-----|
+| You only have **one** error | Return it directly | No aggregation needed |
+| You want to add context or a message to **one** error | `fmt.Errorf("...: %w", err)` | `Join` adds no prefix/message; it only collects errors |
+| One error **wraps/causes** another (causal chain) | `fmt.Errorf("...: %w", err)` | `Join` treats errors as peers, not cause-and-effect |
+| You need a specific wrapper type callers can type-assert | Custom type with `Unwrap() error` | `Join` returns an unexported internal type |
+
+In short: `errors.Join` collects several unrelated errors into one. It does **not** annotate, classify, or add a message to a single error — for that, `fmt.Errorf` with `%w` is still the idiomatic choice.
+
 ### Custom error type with `Unwrap()`
 
 ```go
@@ -148,12 +162,13 @@ go run main.go
 A dummy `database/sql` driver is registered so `Query` succeeds but `Close` fails. Output:
 
 ```
-getBalance1: balance=0, err=<nil>         // close error silently discarded
-getBalance2: balance=0, err=<nil>         // close error explicitly ignored
-getBalance3: balance=0, err=close failed  // close error captured and returned
+getBalance1: balance=0, err=close failed  // close error joined with primary error (recommended)
+getBalance2: balance=0, err=<nil>         // close error silently discarded
+getBalance3: balance=0, err=<nil>         // close error explicitly ignored
+getBalance4: balance=0, err=close failed  // close error captured; logged if primary failed
 ```
 
-This shows the difference between the three approaches: only `getBalance3` surfaces the close error to the caller.
+This shows the difference between the approaches: `getBalance1` and `getBalance4` surface the close error to the caller. `getBalance1` additionally lets callers use `errors.Is`/`errors.As` against either error in the joined set.
 
 ## Key takeaway
 
