@@ -40,7 +40,7 @@ go run main.go
 Output:
 
 ```
-getCoordinates1: lat=0 lng=0 err=<nil> (want a context error, got true)
+getCoordinates1: lat=0 lng=0 err=<nil> (wanted a context error, got none)
 getCoordinates2: lat=0 lng=0 err=context canceled
 getCoordinates3: lat=0 lng=0 err=context canceled
 ```

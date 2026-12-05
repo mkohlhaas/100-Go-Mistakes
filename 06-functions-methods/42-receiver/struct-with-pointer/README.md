@@ -44,7 +44,7 @@ The balance goes from `100` to `150`, even though `add` has a value receiver.
 
 ## The lesson
 
-A value receiver copies the struct, but **does not copy the data pointed to by pointer fields**. If your struct contains pointers, maps, slices, or channels, a value receiver can still mutate shared state.
+A value receiver copies the struct, but **does not copy the data pointed to by pointer fields**. If your struct contains reference types like pointers, maps, slices, or channels, a value receiver can still mutate shared state.
 
 Use a **pointer receiver** `func (c *customer) add(...)` when the method is intended to mutate the receiver (or when you want to be explicit about it), not because the value receiver fails to mutate pointer fields — it doesn't.
 

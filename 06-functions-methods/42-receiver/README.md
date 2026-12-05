@@ -109,6 +109,8 @@ cp.Value()       // works too — Go auto-dereferences
 
 The exception: **map elements are not addressable**, so you can’t call a pointer-receiver method on one directly:
 
+**Why.** Go maps are hash tables. When a map grows, its buckets are relocated (evacuated) to new memory, so the runtime cannot hand out a stable address for any element — `&m["key"]` is a compile error for that same reason. A pointer-receiver method needs the address of its receiver, so it cannot be invoked directly on a map element. Value receivers need no address, so they work fine.
+
 ```go
 m := map[string]Counter{"a": {}}
 

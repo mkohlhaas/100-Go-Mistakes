@@ -16,6 +16,7 @@ func (l loc) getCoordinates1(ctx context.Context, address string) (
 		return 0, 0, errors.New("invalid address")
 	}
 
+	// 👍 calls ctx.Err() but discards the result
 	if ctx.Err() != nil {
 		return 0, 0, err // ⚠️ err still nil
 	}
@@ -32,6 +33,7 @@ func (l loc) getCoordinates2(ctx context.Context, address string) (
 		return 0, 0, errors.New("invalid address")
 	}
 
+	// short variable declaration (:=)
 	if err := ctx.Err(); err != nil {
 		return 0, 0, err // ⚠️ shadowing
 	}
@@ -71,9 +73,9 @@ func main() {
 	address := "1 Main St"
 
 	lat, lng, err := l.getCoordinates1(ctx, address)
-	fmt.Printf("getCoordinates1: lat=%v lng=%v err=%v (want a context error, got %v)\n",
-		lat, lng, err, err == nil) // BUG: ctx.Err() result is discarded, err stays nil
-	// Output: getCoordinates1: lat=0 lng=0 err=<nil> (want a context error, got true)
+	fmt.Printf("getCoordinates1: lat=%v lng=%v err=%v (wanted a context error, got none)\n",
+		lat, lng, err) // ⚠️ ctx.Err() result is discarded, err stays nil
+	// Output: getCoordinates1: lat=0 lng=0 err=<nil> (wanted a context error, got none)
 
 	lat, lng, err = l.getCoordinates2(ctx, address)
 	fmt.Printf("getCoordinates2: lat=%v lng=%v err=%v\n", lat, lng, err)

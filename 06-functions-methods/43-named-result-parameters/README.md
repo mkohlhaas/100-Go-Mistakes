@@ -72,17 +72,23 @@ variable that shadows it. The bare `return` still returns the named result
 ```go
 // BUG: returns 0, not 10
 func doublePitfall(x int) (result int) {
-    {
-        result := x * 2 // new local shadows named result
-        _ = result
-    }
-    return // named result result is still 0
+	if x > 0 {
+		// The if block is a new scope: `result := x * 2` declares a NEW local
+		// `result` here that shadows the named result parameter.
+		result := x * 2 // new local shadows named result
+		_ = result
+	}
+	// The bare return is outside that scope, so it returns the named result
+	// (still 0), not the local variable.
+	return // named result result is still 0
 }
 
 // FIXED: returns 10
 func doubleFixed(x int) (result int) {
-    result = x * 2 // assigns to named result, no new variable
-    return
+	if x > 0 {
+		result = x * 2 // assigns to named result, no new variable
+	}
+	return // named result result is now 10
 }
 ```
 

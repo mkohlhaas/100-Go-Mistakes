@@ -7,7 +7,7 @@ type customer struct {
 }
 
 func (c customer) add(v float64) {
-	c.balance += v
+	c.balance += v // ⚠️ ineffective assignment to field customer.balance [default]
 }
 
 func main() {

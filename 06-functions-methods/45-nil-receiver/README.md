@@ -35,7 +35,7 @@ Even for a perfectly valid customer, `err` is a non-nil interface wrapping a nil
 
 ## The fix
 
-`Validate2()` shows the correct pattern: explicitly return a bare `nil` when there is nothing to report.
+`Validate2()` shows the minimal fix: explicitly return a bare `nil` when there is nothing to report.
 
 ```go
 if m != nil {
@@ -46,7 +46,26 @@ return nil
 
 A bare `nil` puts nothing in either slot of the interface box, so `err` is genuinely `nil` and `err != nil` correctly becomes `false` for a valid customer.
 
-In this example, `main()` calls `Validate2()`, so the program runs without fatal logging. `Validate1()` is left unchanged to show what *not* to do.
+`Validate3()` shows the most idiomatic fix: collect the messages in a plain `[]string` first, and only construct the concrete `*MultiError` at the end if there is actually something to report. That way a typed nil pointer never gets a chance to flow into the `error` interface in the first place.
+
+```go
+var errs []string
+
+if c.Age < 0 {
+    errs = append(errs, "age is negative")
+}
+if c.Name == "" {
+    errs = append(errs, "name is nil")
+}
+
+if len(errs) == 0 {
+    return nil // bare nil → interface is truly nil
+}
+
+return &MultiError{errs: errs}
+```
+
+In this example, `main()` calls `Validate3()`, so the program runs without fatal logging. `Validate1()` and `Validate2()` are left unchanged to show the mistake and the minimal fix.
 
 ## Key takeaway
 
@@ -55,5 +74,7 @@ Never return a typed nil pointer (or any typed nil value) as an `error` interfac
 ```go
 return nil   // good: untyped nil → interface is truly nil
 ```
+
+Even better, avoid creating the typed nil at all — build the concrete error only if there is something to report, and return a bare `nil` otherwise.
 
 Returning `&SomeType{}` wrapped in an interface, even when the pointer is nil, makes the interface non-nil and breaks every `err != nil` check downstream.

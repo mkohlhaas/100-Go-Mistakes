@@ -2,16 +2,18 @@ package main
 
 import "fmt"
 
-func main() {
-	s := &Struct{id: "foo"}
-	defer s.print()
-	s.id = "bar"
-}
-
 type Struct struct {
 	id string
 }
 
-func (s *Struct) print() {
+// pointer receiver
+func (s *Struct) printStruct() {
 	fmt.Println(s.id)
+}
+
+// prints "bar"
+func main() {
+	s := &Struct{id: "foo"}
+	defer s.printStruct()
+	s.id = "bar"
 }

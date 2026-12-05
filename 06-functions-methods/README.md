@@ -48,7 +48,6 @@ This is one chapter of a larger repo working through the book:
 04-control-structures/
 05-strings/
 07-error-management/
-...
 ```
 
 See the [root README](../README.md) for the full book overview.
