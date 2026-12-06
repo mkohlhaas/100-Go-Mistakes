@@ -7,7 +7,7 @@
 `main.go` compares two ways of processing chunks read from an `io.Reader`:
 
 - `read1` — sequential: read a chunk, process it, repeat.
-- `read2` — concurrent: a single producer goroutine reads chunks and sends them over a buffered channel to a pool of 10 worker goroutines, which process chunks in parallel and aggregate the result with an atomic counter.
+- `read2` — concurrent: a single producer goroutine reads chunks and sends them over a buffered channel to a pool of 10 worker goroutines, which process chunks in parallel and aggregate the result with an atomic counter. Each worker prints its partial sum with its worker number.
 
 Both print `5068800` when run against the `dummyReader` (which returns 100 chunks of 1024 bytes each).
 
@@ -26,12 +26,6 @@ Both print `5068800` when run against the `dummyReader` (which returns 100 chunk
 
 `io.Reader` is not safe for concurrent use, so only one goroutine may call `Read` — which is why `read2` uses a producer-consumer pattern rather than multiple readers.
 
-## Key fixes over the original snippet
-
-- **`b[:n]` instead of `b`** — both functions process only the bytes actually returned by `Read`, not the entire 1024-byte buffer.
-- **`errors.Is(err, io.EOF)`** — correctly detects EOF even if a reader wraps the error (prefer this over `err == io.EOF`).
-- **CPU-bound `task`** — `task` now does real per-byte computation so that parallelism across workers can actually reduce runtime, given enough chunks to amortize goroutine overhead.
-
 ## When concurrency helps (and when it doesn't)
 
 Concurrency is not free. A worker pool only pays off when:
@@ -48,11 +42,24 @@ If `task()` is trivial (e.g. `len(b)`), `read1` is almost always the better choi
 go run main.go
 ```
 
-Expected output:
+Typical output:
 
 ```
+Sequential
 5068800
-5068800
+------------------
+Parallel
+worker 0: 262144
+worker 1: 175104
+worker 2: 216064
+worker 3: 2302976
+worker 4: 265216
+worker 5: 144384
+worker 6: 563200
+worker 7: 139264
+worker 8: 506880
+worker 9: 493568
+50688000
 ```
 
 ## Files

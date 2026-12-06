@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 )
 
@@ -49,7 +50,7 @@ func readAll(r io.Reader, retries int) ([]byte, error) {
 		n, err := r.Read(b[len(b):cap(b)])
 		b = b[:len(b)+n]
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return b, nil
 			}
 			retries--

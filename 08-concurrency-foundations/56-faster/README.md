@@ -28,6 +28,12 @@ go version
 From this directory:
 
 ```sh
+go test -bench=.
+```
+
+The simplest invocation; `-benchmem` (memory stats) and `-count=` (repeat runs) are optional refinements explained below:
+
+```sh
 go test -bench=. -benchmem -count=3
 ```
 
@@ -83,8 +89,33 @@ compiler cannot elide the sort call.
 V1 typically runs *slower* than the sequential version because every recursive
 split launches two goroutines, and the scheduler overhead dwarfs the parallel
 work at small slice sizes. V2 usually beats V1 because it switches to the
-sequential implementation once `len(s) <= max` (currently `max = 2048`),
+sequential implementation once `len(s) <= max` (currently `max = 4096`),
 avoiding excessive goroutine creation.
 
 Run the benchmarks and compare `ns/op` across the three implementations to see
 the effect yourself.
+
+## Benchmark results
+
+Example output from `go test -bench=. -benchmem -count=1` on an
+AMD Ryzen 7 2700 (16 logical CPUs), Go 1.24, with `max = 4096`:
+
+```text
+goos: linux
+goarch: amd64
+pkg: 100-go-mistakes/08-concurrency-foundations/56-faster
+cpu: AMD Ryzen 7 2700 Eight-Core Processor
+Benchmark_sequentialMergesort-16   492   2331192 ns/op  996131 B/op   3855 allocs/op
+Benchmark_parallelMergesortV1-16   279   4241667 ns/op 2258282 B/op  35054 allocs/op
+Benchmark_parallelMergesortV2-16   1551   1256645 ns/op  996459 B/op   3864 allocs/op
+```
+
+| Implementation | ns/op | vs sequential | B/op | allocs/op |
+|---|---:|---:|---:|---:|
+| `sequentialMergesort` | ~2.3M | 1× | ~996 KB | ~3855 |
+| `parallelMergesortV1` | ~4.2M | ~1.8× slower | ~2.3 MB | ~35k |
+| `parallelMergesortV2` | ~1.3M | ~1.9× faster | ~996 KB | ~3864 |
+
+Your numbers will vary by CPU and Go version, but the ordering should hold:
+naive concurrency (V1) is the slowest, while the threshold cutoff (V2) beats
+the sequential version.

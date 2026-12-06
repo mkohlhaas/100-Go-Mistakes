@@ -1,12 +1,20 @@
 # 60 - Contexts
 
-This directory contains a Go snippet demonstrating the use of `context.Context` for cancellation, timeouts, and request-scoped values.
+This directory contains a Go snippet demonstrating the use of `context.Context`
+for cancellation, timeouts, and request-scoped values.
+
+It's an application that receives flight positions from a radar every four
+seconds. Once we receive a position, we want to share it with other
+applications that are only interested in the latest position.
+We assume that the concrete implementation calls a function to message to a
+broker (such as using Sarama - a Go Kafka library - to publish a Kafka
+message).
 
 ## Structure
 
 - `main.go` — main package with helpers showing context usage:
   - `publishPosition` — creates a context with a 4-second timeout
-  - `checkValid` — HTTP middleware storing a request-scoped value via `context.WithValue`
+  - `checkValidHost` — HTTP middleware storing a request-scoped value via `context.WithValue`
   - `handler` — select loop that exits on `ctx.Done()`
 - `flight/flight.go` — `flight.Position` struct used by the publisher interface
 - `go.mod` — module definition (`module contexts`)
@@ -51,7 +59,7 @@ This snippet demonstrates the **correct way to use `context.Context` in Go** (Mi
 | Pattern | Code | Purpose |
 |---|---|---|
 | **Timeouts & cancellation** | `publishPosition` with `context.WithTimeout(..., 4*time.Second)` + `defer cancel()` | Sets a deadline on an operation and releases resources when done, preventing context leaks |
-| **Request-scoped values** | `checkValid` with `context.WithValue(r.Context(), isValidHostKey, validHost)` | Carries per-request data through middleware/handlers |
+| **Request-scoped values** | `checkValidHost` with `context.WithValue(r.Context(), isValidHostKey, validHost)` | Carries per-request data through middleware/handlers |
 | **Cancellation propagation** | `handler` with `<-ctx.Done()` / `return ctx.Err()` | A long-running loop respects cancellation and exits cleanly when the context is done |
 | **Checking ctx.Done()** | `mockPublisher.Publish` / `slowPublisher.Publish` selecting on `<-ctx.Done()` vs `<-time.After(...)` | A callee actively checks whether the caller cancelled the context and aborts early; `slowPublisher` (5s work) against a 4s timeout returns `context.DeadlineExceeded` |
 
@@ -104,4 +112,4 @@ Rule of thumb: **if your function blocks for any meaningful time, include `case 
 
 ## Related
 
-Part of the [100 Go Mistakes](https://github.com/teivah/100-go-mistakes) series — mistake 60: contexts.
+[YT: "Go context.Context" – the Go context package: What it is, implementation and use](https://www.youtube.com/watch?v=PWBVTJyzvXs)

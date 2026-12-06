@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 )
 
+// ⚠️ data race
 func listing1() int {
 	i := 0
 
@@ -24,6 +25,7 @@ func listing1() int {
 	return i
 }
 
+// atomics
 func listing2() int64 {
 	var i atomic.Int64
 
@@ -42,6 +44,7 @@ func listing2() int64 {
 	return i.Load()
 }
 
+// Mutex
 func listing3() int {
 	i := 0
 	mutex := sync.Mutex{}
@@ -65,6 +68,7 @@ func listing3() int {
 	return i
 }
 
+// unbuffered channel
 func listing4() int {
 	i := 0
 	ch := make(chan int)
@@ -82,6 +86,7 @@ func listing4() int {
 	return i
 }
 
+// mutex (race free, but nondeterministic)
 func listing5() int {
 	i := 0
 	mutex := sync.Mutex{}

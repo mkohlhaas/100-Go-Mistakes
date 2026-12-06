@@ -17,6 +17,8 @@ func task(b []byte) int {
 	for _, v := range b {
 		sum += int(v)
 	}
+	// Xor-ing sum an even number of times.
+	// Doesn't change sum (just an expensive computational operation).
 	for i := range b {
 		sum ^= int(b[i]) * 31
 	}
@@ -30,6 +32,9 @@ type dummyReader struct {
 	i int
 }
 
+// Read fills p with byte(c.i) on each call. Because c.i starts at 0, the
+// first chunk is all zeros; each subsequent chunk is all 1s, then 2s, and so
+// on until c.i reaches total, at which point Read returns io.EOF.
 func (c *dummyReader) Read(p []byte) (n int, err error) {
 	const total = 100
 	if c.i >= total {
@@ -55,7 +60,7 @@ func read1(r io.Reader) (int, error) {
 			}
 			return 0, err
 		}
-		// Process only the bytes actually read, not the whole buffer.
+		// process the bytes read
 		count += task(b[:n])
 	}
 	return count, nil
@@ -70,18 +75,23 @@ func read2(r io.Reader) (int, error) {
 	wg := sync.WaitGroup{}
 	workers := 10
 
+	workerResults := make([]int64, workers)
 	ch := make(chan []byte, workers)
 	wg.Add(workers)
-	for range workers {
-		go func() {
+	for id := range workerResults {
+		go func(workerID int) {
 			defer wg.Done()
+			var localSum int64
 			for b := range ch {
 				v := task(b)
-				atomic.AddInt64(&count, int64(v))
+				localSum += int64(v)
 			}
-		}()
+			workerResults[workerID] = localSum
+			atomic.AddInt64(&count, localSum)
+		}(id)
 	}
 
+	// producer
 	for {
 		b := make([]byte, 1024)
 		n, err := r.Read(b)
@@ -91,18 +101,25 @@ func read2(r io.Reader) (int, error) {
 			}
 			return 0, err
 		}
-		ch <- b[:n] // send only the bytes actually read
+		ch <- b[:n] // send the bytes read
 	}
 
 	close(ch)
 	wg.Wait()
+	for id, res := range workerResults {
+		fmt.Printf("worker %d: %d\n", id, res)
+	}
 	return int(count), nil
 }
 
 func main() {
+	fmt.Println("Sequential")
 	res1, _ := read1(&dummyReader{})
-	fmt.Println(res1) // 5068800
+	fmt.Println(res1)
 
+	fmt.Println("------------------")
+
+	fmt.Println("Parallel")
 	res2, _ := read2(&dummyReader{})
-	fmt.Println(res2) // 5068800
+	fmt.Println(res2)
 }

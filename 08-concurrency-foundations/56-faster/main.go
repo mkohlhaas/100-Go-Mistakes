@@ -39,7 +39,7 @@ func parallelMergesortV1(s []int) {
 	merge(s, middle)
 }
 
-const max = 2048
+const max = 4096
 
 func parallelMergesortV2(s []int) {
 	if len(s) <= 1 {
