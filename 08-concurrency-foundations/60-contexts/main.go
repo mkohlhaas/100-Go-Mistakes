@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"time"
-
-	"contexts/flight"
 )
 
 // -------- //
@@ -19,15 +17,22 @@ const (
 	mockWorkDuration = 500 * time.Millisecond // won't timeout
 )
 
+// FlightPosition is a position received from a radar, shared with other
+// applications that are only interested in the latest position.
+type FlightPosition struct {
+	Lat float32
+	Lng float32
+}
+
 type publisher interface {
-	Publish(ctx context.Context, position flight.Position) error
+	Publish(ctx context.Context, position FlightPosition) error
 }
 
 type publishHandler struct {
 	pub publisher
 }
 
-func (h publishHandler) publishPosition(position flight.Position) error {
+func (h publishHandler) publishPosition(position FlightPosition) error {
 	ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
 	defer cancel()
 	return h.pub.Publish(ctx, position)
@@ -75,7 +80,7 @@ type Message struct{}
 
 type mockPublisher struct{}
 
-func (m mockPublisher) Publish(ctx context.Context, position flight.Position) error {
+func (m mockPublisher) Publish(ctx context.Context, position FlightPosition) error {
 	_ = position
 	// Simulate work that respects the context deadline
 	select {
@@ -94,7 +99,7 @@ type slowPublisher struct {
 	workTime time.Duration
 }
 
-func (s slowPublisher) Publish(ctx context.Context, position flight.Position) error {
+func (s slowPublisher) Publish(ctx context.Context, position FlightPosition) error {
 	_ = position
 	// Simulate slow work that exceeds the context deadline
 	select {
@@ -116,7 +121,7 @@ func main() {
 
 	// mock publisher
 	h := publishHandler{pub: mockPublisher{}}
-	pos := flight.Position{Lat: 48.8566, Lng: 2.3522}
+	pos := FlightPosition{Lat: 48.8566, Lng: 2.3522}
 	if err := h.publishPosition(pos); err != nil {
 		fmt.Println("publishPosition failed:", err)
 		return

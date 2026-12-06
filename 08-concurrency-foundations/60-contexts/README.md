@@ -16,7 +16,6 @@ message).
   - `publishPosition` — creates a context with a 4-second timeout
   - `checkValidHost` — HTTP middleware storing a request-scoped value via `context.WithValue`
   - `handler` — select loop that exits on `ctx.Done()`
-- `flight/flight.go` — `flight.Position` struct used by the publisher interface
 - `go.mod` — module definition (`module contexts`)
 
 ## How to run
@@ -44,13 +43,7 @@ go build ./...
 go vet ./...
 ```
 
-## Import path
-
-The `flight` package is imported from the local subdirectory:
-
-```go
-import "contexts/flight"
-```
+`FlightPosition` is defined directly in `main.go` (no separate package), so there is no local import needed for it.
 
 ## What this code demonstrates
 
