@@ -13,7 +13,7 @@ This program demonstrates how Go's `select` statement behaves when multiple chan
 
 Main sends the values `0` through `9` into `messageCh`, then signals `disconnectCh` and sleeps briefly to let the goroutine finish.
 
-Two listings are provided:
+Three listings are provided:
 
 ### listing1 — exit immediately on disconnect
 
@@ -108,85 +108,33 @@ go run main.go
 
 ## Observations
 
-**Buffered channel.** Because of random case selection in `listing1`, running the program a few times shows different subsets of `0`–`9` printed before `"disconnection, return"`, and sometimes nothing at all — values still sitting in the buffer can be lost. With `listing2` and `listing3`, all 10 values are always printed before the disconnection message because the goroutine drains the buffer first.
-
 **Unbuffered channel.** All three listings print all 10 values in order (`0` through `9`) before disconnecting. An unbuffered channel is a rendezvous point: `main`'s send blocks until the goroutine receives, and the goroutine's receive blocks until `main` sends — neither side can proceed without the other. Since nothing can ever be buffered, nothing can be dropped, so the difference between `listing1` and `listing2`/`listing3` effectively disappears.
+
+**Buffered channel.** Because of random case selection in `listing1`, running the program a few times shows different subsets of `0`–`9` printed before `"disconnection, return"`, and sometimes nothing at all — values still sitting in the buffer can be lost. With `listing2` and `listing3`, all 10 values are always printed before the disconnection message because the goroutine drains the buffer first.
 
 Example output:
 
 ```
 $ go run main.go
-=== buffered channel (cap 10) ===
---- listing1: exit immediately on disconnect ---
-0
-1
-disconnection, return
+========================================================
+===            unbuffered channel                    ===
+========================================================
+--- listing1: exit immediately on disconnect
+0 1 2 3 4 5 6 7 8 9 disconnection, return
+--- listing2: drain messages before disconnecting
+0 1 2 3 4 5 6 7 8 9 disconnection, return
+--- listing3: drain before disconnecting, simplified
+0 1 2 3 4 5 6 7 8 9 disconnection, return
 
---- listing2: drain messages before disconnecting ---
-0
-1
-2
-3
-4
-5
-6
-7
-8
-9
-disconnection, return
-
---- listing3: drain before disconnecting, simplified ---
-0
-1
-2
-3
-4
-5
-6
-7
-8
-9
-disconnection, return
-
-=== unbuffered channel ===
---- listing1: exit immediately on disconnect ---
-0
-1
-2
-3
-4
-5
-6
-7
-8
-9
-disconnection, return
-
---- listing2: drain messages before disconnecting ---
-0
-1
-2
-3
-4
-5
-6
-7
-8
-9
-disconnection, return
-
---- listing3: drain before disconnecting, simplified ---
-0
-1
-2
-3
-4
-5
-6
-7
-8
-9
-disconnection, return
+========================================================
+===            buffered channel (cap 10)             ===
+========================================================
+--- listing1: exit immediately on disconnect
+0 disconnection, return
+--- listing2: drain messages before disconnecting
+0 1 2 3 4 5 6 7 8 9 disconnection, return
+--- listing3: drain before disconnecting, simplified
+0 1 2 3 4 5 6 7 8 9 disconnection, return
 ```
 
 ## Requirements
