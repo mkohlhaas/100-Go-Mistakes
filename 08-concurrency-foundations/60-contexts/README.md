@@ -105,4 +105,5 @@ Rule of thumb: **if your function blocks for any meaningful time, include `case 
 
 ## Related
 
-[YT: "Go context.Context" – the Go context package: What it is, implementation and use](https://www.youtube.com/watch?v=PWBVTJyzvXs)
+- [CONTEXT_GUIDE.md](CONTEXT_GUIDE.md) — full guide on how `context.Context` works: cancellation, timeouts, request-scoped values, and best practices.
+- [YT: "Go context.Context" – the Go context package: What it is, implementation and use](https://www.youtube.com/watch?v=PWBVTJyzvXs)
