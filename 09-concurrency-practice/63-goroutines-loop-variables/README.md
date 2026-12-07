@@ -2,6 +2,14 @@
 
 This project demonstrates the classic Go pitfall of capturing a loop variable inside a goroutine, and shows two common ways to fix it.
 
+### Go version note
+
+**Note:** With the latest Go version this example is basically obsolete as a bug report — the language change made `listing1` correct by default. It remains useful for understanding legacy pre-1.22 code you may still encounter in the wild.
+
+On **Go 1.22+**, each loop iteration gets its own variable instance, so `listing1()` no longer exhibits the bug — every value is printed exactly once, just like `listing2()` and `listing3()`.
+
+Before Go 1.22, the loop variable `i` was a single variable reused across all iterations. Every goroutine captured a reference to that same variable — not the value it held at creation time. Because goroutines are scheduled lazily, by the time they actually run the loop has usually finished, and `i` holds its final value (`3`). The program typically printed `333` instead of `123`. To observe that pre-1.22 behavior, run with an older toolchain.
+
 ## The problem
 
 `listing1()` spawns a goroutine per element of a slice:
@@ -15,8 +23,6 @@ for _, i := range s {
 ```
 
 Before Go 1.22, the loop variable `i` was a single variable reused across all iterations. Every goroutine captured a reference to that same variable — not the value it held at creation time. Because goroutines are scheduled lazily, by the time they actually run the loop has usually finished, and `i` holds its final value (`3`). The program typically prints `333` instead of `123`.
-
-**Go 1.22+ note:** The language spec changed so each loop iteration gets its own variable instance. On Go 1.22 or later `listing1()` will print `123` (order not guaranteed). The examples here target pre-1.22 semantics, which is the form still found in much existing code and the original source of this mistake.
 
 ## The fixes
 
@@ -58,14 +64,12 @@ go run main.go
 `main()` calls `listing1()`, `listing2()`, and `listing3()` in turn, each prefixed with a label:
 
 ```
-listing1: 321
-listing2: 123
+listing1: 312
+listing2: 312
 listing3: 312
 ```
 
 Each listing uses a `sync.WaitGroup` so `main()` waits for all goroutines to finish before printing, guaranteeing output appears. Goroutine execution order isn't guaranteed, so the digits may appear in a different order on each run.
-
-On Go 1.22+ (this environment runs 1.27), `listing1()` no longer exhibits the bug — each loop iteration gets its own `i` — so all three listings print each value once. To observe the pre-1.22 buggy behavior (all goroutines printing the final value, e.g. `333`), run with an older toolchain.
 
 ## Key takeaway
 
