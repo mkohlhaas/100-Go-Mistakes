@@ -1,23 +1,23 @@
 package main
 
 func main() {
-	w := newWatcher()
-	defer w.close()
+	w := newWorker()
+	defer w.Close()
 
 	// Run the application
 }
 
-func newWatcher() watcher {
-	w := watcher{}
-	go w.watch()
+func newWorker() worker {
+	w := worker{}
+	go w.run()
 	return w
 }
 
-type watcher struct { /* Some resources */
+type worker struct { /* Some resources */
 }
 
-func (w watcher) watch() {}
+func (w worker) run() {}
 
-func (w watcher) close() {
+func (w worker) Close() {
 	// Close the resources
 }

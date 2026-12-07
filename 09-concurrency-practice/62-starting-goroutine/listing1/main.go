@@ -1,17 +1,17 @@
 package main
 
 func main() {
-	newWatcher()
+	newWorker()
 
 	// Run the application
 }
 
-func newWatcher() {
-	w := watcher{}
-	go w.watch()
+func newWorker() {
+	w := worker{}
+	go w.run()
 }
 
-type watcher struct { /* Some resources */
+type worker struct { /* Some resources */
 }
 
-func (w watcher) watch() {}
+func (w worker) run() {}

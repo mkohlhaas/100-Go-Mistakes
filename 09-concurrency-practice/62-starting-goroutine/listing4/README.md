@@ -1,4 +1,4 @@
-# Listing 4 — Cancel the goroutine, then close the watcher
+# Listing 4 — Cancel the goroutine, then close the worker
 
 ⚠️ **Note:** This listing was created as part of this exercise and is **not part of the book code** from *100 Go Mistakes*. It is an extension of the book's listings 1–3 that completes the goroutine-lifecycle fix.
 
@@ -19,38 +19,38 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	w := newWatcher(ctx)
-	defer w.close()
+	w := newWorker(ctx)
+	defer w.Close()
 
 	// Run the application
 }
 
-type watcher struct {
+type worker struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 	/* Some resources */
 }
 
-func newWatcher(ctx context.Context) *watcher {
+func newWorker(ctx context.Context) *worker {
 	ctx, cancel := context.WithCancel(ctx)
-	w := &watcher{
+	w := &worker{
 		ctx:    ctx,
 		cancel: cancel,
 	}
 	w.wg.Add(1)
-	go w.watch()
+	go w.run()
 	return w
 }
 
-func (w *watcher) watch() {
+func (w *worker) run() {
 	defer w.wg.Done()
 
 	// Do work until the context is cancelled.
 	<-w.ctx.Done()
 }
 
-func (w *watcher) close() {
+func (w *worker) Close() {
 	// 1. Ask the goroutine to stop.
 	w.cancel()
 	// 2. Wait for it to actually exit before releasing resources.
@@ -59,32 +59,36 @@ func (w *watcher) close() {
 }
 ```
 
-Listing 4 combines the two ideas from the earlier listings:
-
-- **listing 3** — `newWatcher` returns the watcher, so the caller owns it and
-  defers `w.close()`.
-- **listing 2** — a `context.Context` flows into the goroutine so it can be
-  told to stop.
-
-`close()` performs an ordered shutdown:
+`Close()` performs an ordered shutdown:
 
 1. `w.cancel()` signals the goroutine via `ctx.Done()`.
 2. `w.wg.Wait()` blocks until the goroutine has actually exited.
-3. The watcher's resources are closed, safe in the knowledge that no goroutine
+3. The worker's resources are closed, safe in the knowledge that no goroutine
    is still using them.
+
+## The handoff
+
+| Goroutine | Role | Blocked on |
+|-----------|------|------------|
+| **main goroutine** | Owns the worker, drives shutdown | `wg.Wait()` until `run()` exits |
+| **worker goroutine** (`run()`) | Does background work until told to stop | `<-w.ctx.Done()` |
+
+The key guarantee: `main` never releases resources until the worker goroutine has
+finished. `w.cancel()` unblocks `run()`, `run()` signals `Done()`, and only then
+does `wg.Wait()` return so `close()` can safely tear down resources.
 
 ## How it relates to the other listings
 
 | Listing | Approach | Status |
 |---------|----------|--------|
-| `listing1/` | Goroutine started inside the constructor; nothing returned; no cleanup | ❌ The mistake — the watcher can never be stopped or closed |
-| `listing2/` | `context.Context` passed into the goroutine for cancellation | ⚠️ Cancellation works, but the watcher is not returned and its resources have no explicit `close` |
-| `listing3/` | Watcher returned from the constructor; closed with `defer w.close()` | ⚠️ Ownership + resource cleanup, but no way to stop the goroutine |
-| `listing4/` (this directory) | Returned watcher + context cancellation + `close()` waits for exit | ✅ Lifecycle fully managed |
+| `listing1/` | Goroutine started inside the constructor; nothing returned; no cleanup | ❌ The mistake — the worker can never be stopped or closed |
+| `listing2/` | `context.Context` passed into the goroutine for cancellation | ⚠️ Cancellation works, but the worker is not returned and its resources have no explicit `Close` |
+| `listing3/` | Worker returned from the constructor; closed with `defer w.Close()` | ⚠️ Ownership + resource cleanup, but no way to stop the goroutine |
+| `listing4/` (this directory) | Returned worker + context cancellation + `Close()` waits for exit | ✅ Lifecycle fully managed |
 
-Listing 4 is the complete, idiomatic fix: the caller owns the watcher, can
+Listing 4 is the complete, idiomatic fix: the caller owns the worker, can
 cancel its work, waits for the goroutine to finish, and then releases
-resources — all deterministically via `defer w.close()`.
+resources — all deterministically via `defer w.Close()`.
 
 ## Run it
 
@@ -98,7 +102,7 @@ goroutine-lifecycle pattern.
 ## Key takeaways
 
 - Return the object that owns the goroutine; let the caller decide its
-  lifetime with `defer close()`.
+  lifetime with `defer Close()`.
 - Pass a `context.Context` into long-running goroutines so cancellation can
   reach them.
 - In `Close()`, cancel first, `Wait()` for the goroutine to exit, then release

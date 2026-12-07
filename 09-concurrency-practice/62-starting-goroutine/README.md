@@ -6,10 +6,10 @@ This directory walks through the mistake of starting a goroutine inside a constr
 
 | Listing | What it shows | Verdict |
 |---------|---------------|---------|
-| [`listing1/`](./listing1) | `newWatcher()` starts `w.watch()` in a goroutine and returns nothing | ❌ The mistake — the caller loses control; nothing can be stopped or closed |
-| [`listing2/`](./listing2) | A `context.Context` is threaded into the goroutine so it can be cancelled | ⚠️ Cancellation works, but the watcher is not returned and has no `close()` |
-| [`listing3/`](./listing3) | `newWatcher()` returns the watcher; `main` defers `w.close()` | ⚠️ Ownership + resource cleanup, but no signal to stop the goroutine |
-| [`listing4/`](./listing4) | Returned watcher + context cancellation + `close()` waits for the goroutine to exit | ✅ Lifecycle fully managed |
+| [`listing1/`](./listing1) | `newWorker()` starts `w.run()` in a goroutine and returns nothing | ❌ The mistake — the caller loses control; nothing can be stopped or closed |
+| [`listing2/`](./listing2) | A `context.Context` is threaded into the goroutine so it can be cancelled | ⚠️ Cancellation works, but the worker is not returned and has no `Close()` |
+| [`listing3/`](./listing3) | `newWorker()` returns the worker; `main` defers `w.Close()` | ⚠️ Ownership + resource cleanup, but no signal to stop the goroutine |
+| [`listing4/`](./listing4) | Returned worker + context cancellation + `Close()` waits for the goroutine to exit | ✅ Lifecycle fully managed |
 
 Each listing is a self-contained `package main`. Run any one with:
 
@@ -29,23 +29,23 @@ Starting a goroutine inside a constructor removes the caller's control:
 
 1. **No control over when work starts.** The goroutine begins before the constructor returns, so the caller can't finish setup (registering handlers, opening channels, etc.) first.
 2. **No way to shut down.** Without a `done` channel, `context.Context`, or `Close()` method, the goroutine can't be stopped and its resources can't be released when the application exits.
-3. **The object is discarded.** If nothing is returned, the caller can't even reach the watcher to close it later.
+3. **The object is discarded.** If nothing is returned, the caller can't even reach the worker to close it later.
 
 ## The fix
 
 Return the object that owns the goroutine and let the caller own its lifetime:
 
-- Give the caller a way to start work (`go w.watch(ctx)`), rather than starting it inside the constructor.
+- Give the caller a way to start work (`go w.run(ctx)`), rather than starting it inside the constructor.
 - Thread a `context.Context` into long-running goroutines so cancellation can reach them.
 - Provide a `Close()` method that (1) cancels the context, (2) waits for the goroutine to exit (`sync.WaitGroup`), and (3) only then releases resources.
-- Call `defer w.close()` in `main` so shutdown is deterministic.
+- Call `defer w.Close()` in `main` so shutdown is deterministic.
 
 See [`listing4/`](./listing4) for the complete, idiomatic version combining all of these ideas.
 
 ## Key takeaways
 
 - Don't start a goroutine inside a constructor and throw the object away — return it so the caller controls its lifecycle.
-- Pair the returned object with a `Close()` method and `defer close()` for deterministic resource cleanup.
+- Pair the returned object with a `Close()` method and `defer Close()` for deterministic resource cleanup.
 - Pass a `context.Context` into goroutines so they can be told to stop.
 - In `Close()`, cancel first, `Wait()` for the goroutine to finish, then release resources — never free resources a goroutine might still be using.
 
