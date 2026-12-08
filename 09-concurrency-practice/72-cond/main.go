@@ -6,10 +6,11 @@ import (
 	"time"
 )
 
-func listing1() {
+// Listing1 - using a mutex
+func Listing1() {
 	type Donation struct {
-		mu      sync.Mutex
 		balance int
+		mu      sync.Mutex
 	}
 	donation := &Donation{}
 
@@ -31,7 +32,7 @@ func listing1() {
 	// Updater goroutine
 	go func() {
 		for {
-			time.Sleep(time.Second)
+			time.Sleep(300 * time.Millisecond)
 			donation.mu.Lock()
 			donation.balance++
 			donation.mu.Unlock()
@@ -39,7 +40,8 @@ func listing1() {
 	}()
 }
 
-func listing2() {
+// Listing2 - using a channel
+func Listing2() {
 	type Donation struct {
 		balance int
 		ch      chan int
@@ -61,16 +63,17 @@ func listing2() {
 
 	// Updater goroutine
 	for {
-		time.Sleep(time.Second)
+		time.Sleep(300 * time.Millisecond)
 		donation.balance++
 		donation.ch <- donation.balance
 	}
 }
 
-func listing3() {
+// Listing3 - using sync.Cond
+func Listing3() {
 	type Donation struct {
-		cond    *sync.Cond
 		balance int
+		cond    *sync.Cond
 	}
 
 	donation := &Donation{
@@ -81,7 +84,7 @@ func listing3() {
 	f := func(goal int) {
 		donation.cond.L.Lock()
 		for donation.balance < goal {
-			donation.cond.Wait()
+			donation.cond.Wait() // atomically unlocks cond.L and suspends; on wake (via cond.Broadcast/cond.Signal), re-locks cond.L and continues the for loop
 		}
 		fmt.Printf("%d$ goal reached\n", donation.balance)
 		donation.cond.L.Unlock()
@@ -91,7 +94,7 @@ func listing3() {
 
 	// Updater goroutine
 	for {
-		time.Sleep(time.Second)
+		time.Sleep(300 * time.Millisecond)
 		donation.cond.L.Lock()
 		donation.balance++
 		donation.cond.L.Unlock()
@@ -100,10 +103,9 @@ func listing3() {
 }
 
 func main() {
-	_ = listing1 // polling anti-pattern
-	_ = listing2 // channel notification
-	listing3()   // sync.Cond (recommended)
+	fmt.Println("Press Ctrl+C for ending the program!")
 
-	// Keep main alive so the goroutines can run and print.
-	select {}
+	// Listing1() // polling anti-pattern
+	// Listing2() // channel notification
+	Listing3() // sync.Cond (recommended)
 }

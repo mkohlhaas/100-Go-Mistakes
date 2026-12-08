@@ -6,13 +6,14 @@ import (
 	"sync/atomic"
 )
 
+// ⚠️ calling Add inside the goroutine
 func listing1() {
 	wg := sync.WaitGroup{}
 	var v uint64
 
 	for range 3 {
 		go func() {
-			wg.Add(1)
+			wg.Add(1) // ⚠️ WaitGroup.Add called from inside new goroutine
 			atomic.AddUint64(&v, 1)
 			wg.Done()
 		}()
@@ -53,12 +54,12 @@ func listing3() {
 }
 
 func main() {
-	fmt.Println("listing1:")
+	fmt.Print("listing1: ")
 	listing1() // 0
 
-	fmt.Println("\nlisting2:")
+	fmt.Print("listing2: ")
 	listing2() // 3
 
-	fmt.Println("\nlisting3:")
+	fmt.Print("listing3: ")
 	listing3() // 3
 }

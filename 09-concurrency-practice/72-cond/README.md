@@ -5,7 +5,7 @@ Practice for Chapter 9 (Concurrency), item 72 of *100 Go Mistakes and How to Avo
 
 ## What it does
 
-Several "listener" goroutines wait until a shared `balance` reaches a goal amount, while one "updater" goroutine increments the balance every second. Three implementations are compared:
+Several "listener" goroutines wait until a shared `balance` reaches a goal amount, while one "updater" goroutine increments the balance 300 milliseconds. Three implementations are compared:
 
 ### Listing 1 — Busy polling with `sync.Mutex` ❌
 
@@ -38,7 +38,6 @@ A `*sync.Cond` is a rendezvous point around a lock (`sync.Locker`):
 ## Running
 
 ```bash
-cd /home/schmidh/Gitrepos/100-Go-Mistakes/09-concurrency-practice/72-cond
 go run main.go
 ```
 

@@ -2,6 +2,7 @@ package main
 
 import "fmt"
 
+// sequential, blocking
 func merge1(ch1, ch2 <-chan int) <-chan int {
 	ch := make(chan int, 1)
 
@@ -18,6 +19,7 @@ func merge1(ch1, ch2 <-chan int) <-chan int {
 	return ch
 }
 
+// select, but never terminates
 func merge2(ch1, ch2 <-chan int) <-chan int {
 	ch := make(chan int, 1)
 
@@ -35,6 +37,7 @@ func merge2(ch1, ch2 <-chan int) <-chan int {
 	return ch
 }
 
+// select with closed flags
 func merge3(ch1, ch2 <-chan int) <-chan int {
 	ch := make(chan int, 1)
 	ch1Closed := false
@@ -67,6 +70,7 @@ func merge3(ch1, ch2 <-chan int) <-chan int {
 	return ch
 }
 
+// 👍 the nil channel trick (idiomatic Go)
 func merge4(ch1, ch2 <-chan int) <-chan int {
 	ch := make(chan int, 1)
 
@@ -75,13 +79,13 @@ func merge4(ch1, ch2 <-chan int) <-chan int {
 			select {
 			case v, open := <-ch1:
 				if !open {
-					ch1 = nil
+					ch1 = nil // remove from select
 					break
 				}
 				ch <- v
 			case v, open := <-ch2:
 				if !open {
-					ch2 = nil
+					ch2 = nil // remove from select
 					break
 				}
 				ch <- v
@@ -118,12 +122,11 @@ func demo(name string, fn func(<-chan int, <-chan int) <-chan int) {
 func main() {
 	// merge1, merge3, and merge4 all terminate once both inputs are closed.
 	demo("merge1", merge1)
-	demo("merge3", merge3)
-	demo("merge4", merge4)
-
 	// merge2 never terminates: its select has no way to detect that both
 	// inputs are closed, so close(ch) is never reached. It is shown here
 	// for reference only — running it would hang forever.
 	fmt.Println("merge2: (never terminates — see the README for why)")
 	_ = merge2
+	demo("merge3", merge3)
+	demo("merge4", merge4)
 }

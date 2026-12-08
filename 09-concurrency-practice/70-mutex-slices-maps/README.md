@@ -8,7 +8,7 @@ Example from *100 Go Mistakes and How to Avoid Them*, chapter on concurrency —
 
 | Method | What it does | Safe? |
 |---|---|---|
-| `AverageBalance1()` | Grabs a `RLock`, copies the **map reference**, releases the lock, then iterates the map | ❌ No — another goroutine may mutate the map while it is being iterated |
+| `AverageBalance1()` | Grabs a `RLock`, copies the **map reference**, releases the lock, then iterates the map | ❌ No — **can crash** if another goroutine mutates the map while it is being iterated |
 | `AverageBalance2()` | Holds the `RLock` for the entire iteration | ✅ Yes, but holds the read lock longer than necessary |
 | `AverageBalance3()` | Copies the map entries while holding the `RLock`, releases the lock, then iterates the copy | ✅ Yes — recommended |
 
@@ -26,6 +26,18 @@ Two safe options:
 
 1. **Hold the read lock for the whole iteration** (`AverageBalance2`) — simple, but blocks writers for as long as the iteration takes.
 2. **Copy the data under the lock, then iterate the copy without the lock** (`AverageBalance3`) — the recommended approach: readers never block each other, and writers are blocked only long enough to copy the entries.
+
+## Is copying always advisable?
+
+No. Copying (`AverageBalance3`) is the safest default, but it is not free: it allocates and takes `O(n)` time on every read.
+
+| Approach | Pros | Cons | Best for |
+|----------|------|------|----------|
+| Copy under lock, then iterate (`AverageBalance3`) | Readers never block each other; writers wait only for the copy | Allocates + copies every read; result is a snapshot (may be stale) | General default, read-heavy, large maps, latency-sensitive writers |
+| Hold `RLock` for whole iteration (`AverageBalance2`) | No allocation; always sees current data | Blocks writers for the whole iteration | Tiny maps, write-heavy, fast iterations, need latest value |
+| `sync.Map` / `atomic.Value` / other structures | Avoids per-read copy or locking | Different semantics and tradeoffs; not a drop-in `map` replacement | Specialized access patterns (e.g. read-mostly, insert-once) |
+
+When in doubt, start with `AverageBalance3`. Profile if map size, read frequency, or GC pressure becomes a concern.
 
 ## Related
 

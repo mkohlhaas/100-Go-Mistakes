@@ -57,3 +57,39 @@ Expected behavior: the program deadlocks on `UpdateAge1` (you'll need to Ctrl+C 
 ## Key lesson
 
 `%v` on a struct is not just formatting — it may invoke methods that touch shared state. When a mutex is held, any formatting that calls `String()`, `Error()`, or other methods on the guarded type can deadlock. Format primitive fields, or validate before locking.
+
+## How to avoid this
+
+You can't tell at a glance whether `%v` on a value will run code — Go interfaces are satisfied implicitly, so there's no `implements Stringer` marker. Assume any non-primitive value might invoke `String()`/`Error()` unless you've confirmed otherwise.
+
+**Compile-time check:** assert the interface near the type definition. If the type lacks the method, the code won't compile:
+
+```go
+var _ fmt.Stringer = (*Customer)(nil) // compiles only if *Customer has String() string
+var _ error        = (*Customer)(nil) // compiles only if *Customer has Error() string
+```
+
+**Defensive rule under a held lock:** format only primitive fields (`%s` on a `string`, `%d` on an `int`, etc.) or values you've verified don't implement `Stringer`/`error`. Never pass the guarded struct itself to `%v`, `%+v`, `%s`, or `%w` while holding its mutex.
+
+## TOCTOU explained
+
+`UpdateAge2` avoids the deadlock by validating *before* acquiring the lock, but it introduces a different problem: the **check** (`age < 0`) and the **write** (`c.age = age`) are no longer atomic. This is a **TOCTOU** race — **Time-Of-Check to Time-Of-Use**.
+
+Between the moment the program checks that `age` is valid and the moment it writes `c.age`, another goroutine could mutate the same state. The program acts on information that may already be stale, so the validation does not actually guard the mutation.
+
+| Aspect | `UpdateAge2` (validate before lock) | `UpdateAge3` (lock, then format primitive) |
+|--------|-------------------------------------|--------------------------------------------|
+| Deadlock | No | No |
+| Check and write atomic? | **No** — TOCTOU race | **Yes** |
+
+**Rule:** whatever you check must be the state you act on. Hold the lock (or use an atomic primitive) across *both* the check and the mutation so they happen as one indivisible step.
+
+## Reader–writer locks, and a Rust comparison
+
+Go's `sync.RWMutex` enforces the same reader–writer discipline that Rust's borrow checker enforces at compile time:
+
+- **One writer excludes everyone.** While a goroutine holds `mutex.Lock()` (a write lock), no other goroutine can acquire `Lock()` or `RLock()`. Rust's equivalent is `&mut T`: one mutable borrow excludes every other borrow — reads and writes.
+- **Many readers can proceed together.** Multiple goroutines can hold `mutex.RLock()` simultaneously, just as Rust allows many `&T` immutable borrows to coexist.
+- **Read-only still needs the lock when it reads shared state.** `String()` only *reads* `id` and `age`, but because those fields are shared and mutable, `String()` still takes `RLock()`. Dropping it would race with concurrent `UpdateAge` writes.
+
+The difference is enforcement: **Rust checks reader–writer exclusivity at compile time** (via the borrow checker), while **Go enforces it at runtime** — a writer blocks until readers release, and a reader blocks until writers release. Also, Go's mutexes are **not reentrant**: the same goroutine calling `Lock()` twice deadlocks itself.

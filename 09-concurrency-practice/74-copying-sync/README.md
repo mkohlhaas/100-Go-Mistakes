@@ -2,45 +2,45 @@
 
 Example from *100 Go Mistakes and How to Avoid Them*, chapter on concurrency — mistake **74: Copying a `sync.Mutex` (or any `sync` type) by value**.
 
-## The code
+## The Code
 
 `main.go` defines two counters that guard a `map[string]int` with a `sync.Mutex`:
 
 | Type | Mutex field | Receiver | Safe? |
 |---|---|---|---|
-| `Counter` | `mu sync.Mutex` (by value) | value receiver `(c Counter)` | ❌ No |
-| `Counter2` | `mu *sync.Mutex` (pointer) | pointer receiver `(c *Counter2)` | ✅ Yes |
+| `WordCounter1` | `mu sync.Mutex` (by value) | value receiver `(c WordCounter1)` | ❌ No |
+| `WordCounter2` | `mu *sync.Mutex` (pointer) | pointer receiver `(c *WordCounter2)` | ✅ Yes |
 
-`main` launches two goroutines that each call `Increment1/2` on a `Counter1/2` value:
+`main` launches two goroutines that each call `Increment` on a `WordCounter1/WordCounter2` value:
 
 ```go
-counter := NewCounter()
+wordCounter1 := NewWordCounter1()
 
 go func() {
-    counter.Increment1("foo")
+    wordCounter1.Increment("foo")
 }()
 go func() {
-    counter.Increment1("bar")
+    wordCounter1.Increment("bar")
 }()
 
 time.Sleep(10 * time.Millisecond)
 ```
 
-## The mistake
+## The Mistake
 
 `sync.Mutex` (and `sync.RWMutex`, `sync.WaitGroup`, `sync.Once`, `sync.Pool`, `sync.Map`, `sync.Cond`, `atomic.*` types, channels, etc.) **must not be copied**. A mutex contains internal state (an internal semaphore/waiter queue); copying the struct copies that state, so every copy has its own, independent lock.
 
 Here the damage is compounded by the **value receiver**:
 
 ```go
-func (c Counter) Increment1(name string) {
+func (c WordCounter1) Increment(name string) {
     c.mu.Lock()          // locks the copy's mutex, not the original's
     defer c.mu.Unlock()
     c.counters[name]++   // map is a reference type: both copies write to the same map
 }
 ```
 
-When `counter.Increment1("foo")` is called, `c` is a copy of `Counter`. `c.mu` is a copy of the mutex, so `Lock`/`Unlock` operate on a mutex that no other goroutine ever touches. The map itself is a reference type, so both copies write to the same underlying map — but without mutual exclusion. The two goroutines therefore increment `counters["foo"]` / `counters["bar"]` concurrently — a **data race** on the shared map.
+When `wordCounter1.Increment("foo")` is called, `c` is a copy of `WordCounter1`. `c.mu` is a copy of the mutex, so `Lock`/`Unlock` operate on a mutex that no other goroutine ever touches. The map itself is a reference type, so both copies write to the same underlying map — but without mutual exclusion. The two goroutines therefore increment `counters["foo"]` / `counters["bar"]` concurrently — a **data race** on the shared map.
 
 Run with the race detector to see it:
 
@@ -53,47 +53,71 @@ Typical output:
 ```
 WARNING: DATA RACE
 Write at 0x... by goroutine 6:
-  main.(*Counter).Increment1(...)
+  main.(*WordCounter1).Increment(...)
     ...
 Previous write at 0x... by goroutine 7:
   ...
 ```
 
-## The fix
+## The Fix
 
 Never copy a value that contains a `sync` type. Either:
 
-1. **Store a pointer to the mutex** (`mu *sync.Mutex`) — copying the struct copies the pointer, which still refers to the same mutex, so all copies synchronize on the same lock. This is what `Counter2` does.
+1. **Store a pointer to the mutex** (`mu *sync.Mutex`) — copying the struct copies the pointer, which still refers to the same mutex, so all copies synchronize on the same lock. This is what `WordCounter2` does.
 
    ```go
-   type Counter2 struct {
+   type WordCounter2 struct {
        mu       *sync.Mutex // good
        counters map[string]int
    }
 
-   func NewCounter2() Counter2 {
-       return Counter2{
+   func NewWordCounter2() WordCounter2 {
+       return WordCounter2{
            mu:       &sync.Mutex{},
            counters: map[string]int{},
        }
    }
 
-   func (c *Counter2) Increment2(name string) {
+   func (c *WordCounter2) Increment(name string) {
        c.mu.Lock()
        defer c.mu.Unlock()
        c.counters[name]++
    }
    ```
 
-2. **Pass the struct by pointer** everywhere (`*Counter`) and use pointer receivers, so the value is never copied at all.
+### Would a value receiver work for `WordCounter2`?
 
-Go tooling enforces this: `go vet` runs the `copylocks` checker and reports something like:
+Yes, but you should not do it:
 
+```go
+// ⚠️ fragile — do not use
+func (c WordCounter2) Increment(name string) {
+    c.mu.Lock()          // c is a copy, but c.mu is a pointer → same mutex
+    defer c.mu.Unlock()
+    c.counters[name]++   // map is a reference type → same underlying map
+}
 ```
-main.go:30:9: Increment1 passes lock by value: ...Counter contains sync.Mutex
+
+Because `mu` is a `*sync.Mutex` (a pointer), copying the struct copies the **pointer**, so original and copy lock the same mutex. And because `counters` is a map (a reference type), the copy writes to the same underlying map. So mutual exclusion and persistence happen to hold.
+
+But this is fragile and misleading:
+
+- If `mu` is ever changed from `*sync.Mutex` to `sync.Mutex` (by value), copying the struct copies the **mutex itself** — each call locks a different mutex and mutual exclusion vanishes (the exact `WordCounter1` bug).
+- If `counters` were any non-reference type, increments on the copy would not persist to the original.
+- A value receiver falsely signals "I don't mutate the receiver," while this method mutates shared state through the map and mutex pointers.
+- `go vet`'s `copylocks` check exists to catch copying lock-bearing structs; relying on pointer fields to "get away" with copying defeats its purpose.
+
+Keep the pointer receiver:
+
+```go
+func (c *WordCounter2) Increment(name string) {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    c.counters[name]++
+}
 ```
 
-## Key rules
+## Key Rules
 
 1. **Never copy `sync` types** — `sync.Mutex`, `sync.RWMutex`, `sync.WaitGroup`, `sync.Once`, `sync.Pool`, `sync.Map`, `sync.Cond`, channels, `atomic` types, etc.
 2. **Prefer `*sync.Mutex`** if the struct itself must be copied or passed by value.
@@ -104,7 +128,7 @@ main.go:30:9: Increment1 passes lock by value: ...Counter contains sync.Mutex
 
 ```bash
 go run main.go
-go run -race main.go   # demonstrates the data race on the buggy Counter
+go run -race main.go   # demonstrates the data race on the buggy WordCounter1
 go vet ./...
 ```
 

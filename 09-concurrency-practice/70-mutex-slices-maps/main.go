@@ -6,17 +6,6 @@ import (
 	"sync"
 )
 
-func main() {
-	c := Cache{
-		balances: make(map[string]float64),
-	}
-	c.AddBalance("1", 1.0)
-	c.AddBalance("2", 3.0)
-	fmt.Println(c.AverageBalance1()) // 2
-	fmt.Println(c.AverageBalance2()) // 2
-	fmt.Println(c.AverageBalance3()) // 2
-}
-
 type Cache struct {
 	mu       sync.RWMutex
 	balances map[string]float64
@@ -28,7 +17,8 @@ func (c *Cache) AddBalance(id string, balance float64) {
 	c.mu.Unlock()
 }
 
-func (c *Cache) AverageBalance1() float64 {
+// ⚠️ not safe
+func (c *Cache) averageBalance1() float64 {
 	c.mu.RLock()
 	balances := c.balances
 	c.mu.RUnlock()
@@ -37,10 +27,11 @@ func (c *Cache) AverageBalance1() float64 {
 	for _, balance := range balances {
 		sum += balance
 	}
-	return sum / float64(len(balances))
+	return sum / float64(len(balances)) // division by 0 (= NaN) doesn't crash in Go
 }
 
-func (c *Cache) AverageBalance2() float64 {
+// safe, but might hold the read lock longer than necessary
+func (c *Cache) averageBalance2() float64 {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
@@ -51,7 +42,8 @@ func (c *Cache) AverageBalance2() float64 {
 	return sum / float64(len(c.balances))
 }
 
-func (c *Cache) AverageBalance3() float64 {
+// 👍 copy map before iterating over it
+func (c *Cache) averageBalance3() float64 {
 	c.mu.RLock()
 	m := make(map[string]float64, len(c.balances))
 	maps.Copy(m, c.balances)
@@ -62,4 +54,15 @@ func (c *Cache) AverageBalance3() float64 {
 		sum += balance
 	}
 	return sum / float64(len(m))
+}
+
+func main() {
+	c := Cache{
+		balances: make(map[string]float64),
+	}
+	c.AddBalance("1", 1.0)
+	c.AddBalance("2", 3.0)
+	fmt.Println(c.averageBalance1()) // Output: 2
+	fmt.Println(c.averageBalance2()) // Output: 2
+	fmt.Println(c.averageBalance3()) // Output: 2
 }

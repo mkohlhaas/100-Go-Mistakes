@@ -6,6 +6,11 @@ based on practice 71 (WaitGroup) from *100 Go Mistakes and How to Avoid Them*.
 The file `main.go` contains three listings, each launching three goroutines that
 increment a shared counter and print the final value.
 
+**The quintessential pattern (Go 1.24+):** use `wg.Go()`. It atomically calls
+`Add(1)`, launches the goroutine, and calls `Done` for you — eliminating the
+entire class of `Add`/`Wait` races and forgotten `Done` calls. Prefer it over
+manual `Add`/`Done` unless you need finer control.
+
 ## Listing 1 — ❌ Mistake: calling `Add` inside the goroutine
 
 ```go
@@ -72,28 +77,10 @@ fmt.Println(v)
 
 **Why this works.** `wg.Go` (added in Go 1.24) internally calls `Add(1)` and
 launches the goroutine atomically, so the counter is always registered before
-`Wait` can observe it. This is the cleanest form when you know the number of
-tasks up front, and it removes the risk of forgetting `Done` — `wg.Go` handles
-it for you.
-
-Equivalent manual form (for older Go versions):
-
-```go
-for range 3 {
-    wg.Add(1)              // register work before the goroutine starts
-    go func() {
-        defer wg.Done()
-        atomic.AddUint64(&v, 1)
-    }()
-}
-
-wg.Wait()
-fmt.Println(v)
-```
-
-`wg.Add(1)` happens-before the goroutine is created, so the counter is
-incremented before `Wait` can observe it. This is safe even when the number of
-tasks isn't known until runtime.
+`Wait` can observe it. Unlike listing 2, you do **not** need to know the number
+of tasks up front — just call `wg.Go` once for each task as you discover it,
+then call `wg.Wait()`. It also removes the risk of forgetting `Done` —
+`wg.Go` handles it for you.
 
 ## Key rules for `sync.WaitGroup`
 
@@ -116,14 +103,9 @@ go run main.go
 Expected output:
 
 ```
-listing1:
-0
-
-listing2:
-3
-
-listing3:
-3
+listing1: 0
+listing2: 3
+listing3: 3
 ```
 
 Listing 1 prints `0` (or another value below 3, or panics) because `Wait`

@@ -25,8 +25,9 @@ With a plain `sync.WaitGroup` there is no built-in error propagation, so you mus
 
 ## Files
 
-* `main.go` — both implementations plus a `main()` that runs them.
-* `README.md` — this file.
+* [main.go](main.go) — both implementations plus a `main()` that runs them.
+* [README.md](README.md) — this file.
+* [ERRGROUP.md](ERRGROUP.md) — detailed explanation of how `errgroup` works (error propagation, context cancellation, gotchas).
 
 ## Run it
 
@@ -41,27 +42,6 @@ handler1 error: circle "broken" has non-positive radius -1
 ```
 
 The `"broken"` circle has a negative radius, so `foo` returns an error and both handlers propagate it. `handler2` exits early without printing results.
-
-## Structs
-
-```go
-type Point struct {
-    X, Y float64
-}
-
-type Circle struct {
-    Name   string
-    Center Point
-    Radius float64
-}
-
-type Result struct {
-    Name string
-    Area float64
-}
-```
-
-`computeCircleArea` validates that `Radius` is positive and computes the area (`πr²`).
 
 ## Key takeaway
 
