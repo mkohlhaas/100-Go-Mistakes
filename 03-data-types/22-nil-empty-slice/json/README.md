@@ -2,55 +2,6 @@
 
 This example (mistake #22 from *100 Go Mistakes*) demonstrates that **a nil slice and an empty slice are not the same value**, and `encoding/json` serializes them differently.
 
-## The code
-
-```go
-package main
-
-import (
-	jsonV1 "encoding/json"
-	jsonV2 "encoding/json/v2"
-	"fmt"
-)
-
-type customer struct {
-	ID         string
-	Operations []float32
-}
-
-func main() {
-	nilSlice := []float32(nil)
-	emptySlice := make([]float32, 0)
-
-	fmt.Println("nil slice:", nilSlice, "-> isNil:", nilSlice == nil)
-	fmt.Println("empty slice:", emptySlice, "-> isNil:", emptySlice == nil)
-
-	customer1 := customer{ID: "foo", Operations: nilSlice}
-	customer2 := customer{ID: "bar", Operations: emptySlice}
-
-	fmt.Println()
-	fmt.Println("=== encoding/json v1 ===")
-	fmt.Println()
-
-	b1, _ := jsonV1.Marshal(customer1)
-	fmt.Println(string(b1))
-	b1, _ = jsonV1.Marshal(customer2)
-	fmt.Println(string(b1))
-
-	fmt.Println()
-	fmt.Println("=== encoding/json v2 ===")
-
-	b2, _ := jsonV2.Marshal(customer1)
-	fmt.Println(string(b2))
-	b2, _ = jsonV2.Marshal(customer2)
-	fmt.Println(string(b2))
-	b2, _ = jsonV2.Marshal(customer1, jsonV2.FormatNilSliceAsNull(true))
-	fmt.Println(string(b2))
-	b2, _ = jsonV2.Marshal(customer2, jsonV2.FormatNilSliceAsNull(true))
-	fmt.Println(string(b2))
-}
-```
-
 ## Output
 
 ```
@@ -67,7 +18,7 @@ empty slice: {"ID":"bar","Operations":[]}
 nil slice:   {"ID":"foo","Operations":[]}
 empty slice: {"ID":"bar","Operations":[]}
 
-with FormatNilSliceAsNull(true)
+→ with FormatNilSliceAsNull(true)
 nil slice:   {"ID":"foo","Operations":null}
 empty slice: {"ID":"bar","Operations":[]}
 ```
@@ -102,12 +53,6 @@ If an API client expects `"Operations":[]` but receives `"Operations":null` (or 
 ## The fix
 
 There are two conventions, each a trade-off:
-
-| Convention | Nil slice | Empty slice | Keeps `null` for nil? |
-|---|---|---|---|
-| Default `encoding/json` + normalize nil→empty | `[]` | `[]` | No |
-| `encoding/json/v2` | `[]` | `[]` | No (unless `FormatNilSliceAsNull(true)`) |
-| Default `encoding/json` as-is | `null` | `[]` | Yes, but inconsistent |
 
 **Option A — Normalize under the default package.** Keep `encoding/json` and turn nil slices into empty slices before marshalling (or pick one convention and document it):
 
